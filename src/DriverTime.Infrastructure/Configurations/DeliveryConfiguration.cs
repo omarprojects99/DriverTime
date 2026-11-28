@@ -1,0 +1,21 @@
+using DriverTime.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace DriverTime.Infrastructure.Configurations;
+
+public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
+{
+    public void Configure(EntityTypeBuilder<Delivery> builder)
+    {
+        builder.HasKey(delivery => delivery.Id);
+        builder.Property(delivery => delivery.DriverId).IsRequired();
+        builder.Property(delivery => delivery.StartedAtUtc).IsRequired();
+        builder.Property(delivery => delivery.IsEstimateApproximate).IsRequired();
+        builder.Property(delivery => delivery.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.HasOne<Driver>()
+            .WithMany()
+            .HasForeignKey(delivery => delivery.DriverId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

@@ -1,0 +1,66 @@
+using DriverTime.Web.Components;
+using DriverTime.Infrastructure;
+using DriverTime.Application;
+using DriverTime.Infrastructure.Identity;
+using DriverTime.Web;
+using Microsoft.AspNetCore.Identity;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services
+    .AddIdentityCore<ApplicationUser>()
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAuthorization();
+builder.Services
+    .AddAuthentication(options => options.DefaultScheme = IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+builder.Services
+    .AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.MapPost(
+        "/Account/Logout",
+        async (
+            SignInManager<ApplicationUser> signInManager,
+            [Microsoft.AspNetCore.Mvc.FromForm] string returnUrl) =>
+        {
+            await signInManager.SignOutAsync();
+            return Results.LocalRedirect("/Account/Login");
+        })
+    .RequireAuthorization();
+
+await IdentityDataSeeder.SeedAsync(app.Services, app.Configuration, app.Environment);
+
+app.Run();

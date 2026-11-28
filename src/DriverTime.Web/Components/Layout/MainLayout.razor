@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="top-bar">
+        <a class="brand" href="/">DriverTime</a>
+        <AuthorizeView>
+            <Authorized Context="auth">
+                <div class="account-actions">
+                    <span class="account-email">@auth.User.Identity?.Name</span>
+                    <form action="/Account/Logout" method="post">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="returnUrl" value="/Account/Login" />
+                        <button class="button button-secondary" type="submit">Logout</button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <a class="button button-primary" href="/Account/Login">Login</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </header>
+
+    <AuthorizeView Roles="@AppRoles.Manager">
+        <Authorized>
+            <nav class="role-menu" aria-label="Manager navigation">
+                <NavLink href="/manager" Match="NavLinkMatch.All">Dashboard</NavLink>
+                <NavLink href="/manager/drivers">Drivers</NavLink>
+                <NavLink href="/manager/orders">Orders</NavLink>
+            </nav>
+        </Authorized>
+    </AuthorizeView>
+    <AuthorizeView Roles="@AppRoles.Driver">
+        <Authorized>
+            <nav class="role-menu" aria-label="Driver navigation">
+                <NavLink href="/driver" Match="NavLinkMatch.All">My deliveries</NavLink>
+            </nav>
+        </Authorized>
+    </AuthorizeView>
+
+    <main class="main-content">
+        @Body
+    </main>
+</div>

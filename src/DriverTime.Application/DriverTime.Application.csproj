@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\DriverTime.Domain\DriverTime.Domain.csproj" />
+  </ItemGroup>
+</Project>

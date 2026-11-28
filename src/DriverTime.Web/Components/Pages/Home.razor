@@ -1,0 +1,42 @@
+@page "/"
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>DriverTime</PageTitle>
+
+<h1>DriverTime</h1>
+<p>Delivery visibility and return-time coordination for restaurant teams.</p>
+
+<AuthorizeView>
+    <Authorized>
+        <p>Taking you to your dashboard…</p>
+    </Authorized>
+    <NotAuthorized>
+        <a class="button-link" href="/Account/Login">Log in</a>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var destination = user.IsInRole(AppRoles.Manager)
+            ? "/manager"
+            : user.IsInRole(AppRoles.Driver)
+                ? "/driver"
+                : "/Account/AccessDenied";
+
+        NavigationManager.NavigateTo(destination, forceLoad: true);
+    }
+}
