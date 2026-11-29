@@ -131,6 +131,46 @@ input {
     font: inherit;
 }
 
+.address-suggestions {
+    max-height: 16rem;
+    overflow-y: auto;
+    margin: -0.75rem 0 1rem;
+    padding: 0;
+    border: 1px solid #cbd6dd;
+    border-radius: 0.5rem;
+    background: #fff;
+    list-style: none;
+}
+
+.address-suggestions li + li {
+    border-top: 1px solid #e5ebef;
+}
+
+.address-suggestion {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+    font-weight: 400;
+}
+
+.address-suggestion:hover,
+.address-suggestion:focus-visible {
+    background: #e8f0f5;
+    outline: 2px solid #8cc9e2;
+}
+
+.suggestion-status,
+.location-found {
+    margin-top: -0.65rem;
+    color: #17653a;
+    font-size: 0.9rem;
+    font-weight: 650;
+}
+
 textarea,
 select {
     width: 100%;

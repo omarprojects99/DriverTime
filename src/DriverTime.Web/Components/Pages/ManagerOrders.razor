@@ -1,7 +1,9 @@
 @page "/manager/orders"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
+@implements IDisposable
 @using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
 @using DriverTime.Domain
 @inject IManagerService ManagerService
 
@@ -25,8 +27,41 @@
         <ValidationSummary />
 
         <label for="order-address">Delivery address</label>
-        <InputText id="order-address" @bind-Value="orderForm.Address" />
+        <input id="order-address"
+                   value="@orderForm.Address"
+                   @oninput="HandleAddressInputAsync"
+                   autocomplete="street-address"
+                   role="combobox"
+                   aria-autocomplete="list"
+                   aria-controls="address-suggestions"
+                   aria-expanded="@(suggestions.Count > 0)" />
         <ValidationMessage For="() => orderForm.Address" />
+        @if (addressLocationFound)
+        {
+            <p class="location-found" role="status">Location found</p>
+        }
+        @if (suggestionsLoading)
+        {
+            <p class="suggestion-status" role="status">Searching addresses...</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(suggestionError))
+        {
+            <p class="form-error" role="status">@suggestionError</p>
+        }
+        @if (suggestions.Count > 0)
+        {
+            <ul id="address-suggestions" class="address-suggestions" role="listbox" aria-label="Address suggestions">
+                @foreach (var suggestion in suggestions)
+                {
+                    <li @key="suggestion">
+                        <button class="address-suggestion" type="button" role="option"
+                                @onclick="() => SelectAddressSuggestion(suggestion)">
+                            @suggestion.Label
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
 
         <label for="order-notes">Notes (optional)</label>
         <InputTextArea id="order-notes" @bind-Value="orderForm.Notes" />
@@ -122,6 +157,9 @@ else
 }
 
 @code {
+    [CascadingParameter]
+    private EditContext? FormEditContext { get; set; }
+
     private List<OrderRow> orderRows = [];
     private IReadOnlyList<ActiveDriverOption> activeDrivers = [];
     private readonly OrderForm orderForm = new();
@@ -129,6 +167,12 @@ else
     private Guid? editingOrderId;
     private string? message;
     private string? errorMessage;
+    private IReadOnlyList<AddressSuggestion> suggestions = [];
+    private CancellationTokenSource? suggestionsCancellation;
+    private readonly SemaphoreSlim suggestionsRequestGate = new(1, 1);
+    private bool suggestionsLoading;
+    private bool addressLocationFound;
+    private string? suggestionError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -140,6 +184,91 @@ else
     {
         var orders = await ManagerService.GetTodayOrdersAsync(statusFilter);
         orderRows = orders.Select(order => new OrderRow(order)).ToList();
+    }
+
+    private async Task HandleAddressInputAsync(ChangeEventArgs args)
+    {
+        orderForm.Address = args.Value?.ToString() ?? string.Empty;
+        FormEditContext?.NotifyFieldChanged(new FieldIdentifier(orderForm, nameof(OrderForm.Address)));
+        orderForm.Latitude = null;
+        orderForm.Longitude = null;
+        addressLocationFound = false;
+        suggestionError = null;
+        suggestions = [];
+
+        var previousCancellation = suggestionsCancellation;
+        var requestCancellation = new CancellationTokenSource();
+        suggestionsCancellation = requestCancellation;
+        previousCancellation?.Cancel();
+
+        var query = orderForm.Address.Trim();
+        if (query.Length < 3)
+        {
+            suggestionsLoading = false;
+            return;
+        }
+
+        var cancellationToken = requestCancellation.Token;
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
+            await suggestionsRequestGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (!ReferenceEquals(suggestionsCancellation, requestCancellation) ||
+                    !string.Equals(query, orderForm.Address.Trim(), StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                suggestionsLoading = true;
+                await InvokeAsync(StateHasChanged);
+                var results = await ManagerService.GetAddressSuggestionsAsync(query, cancellationToken);
+                if (ReferenceEquals(suggestionsCancellation, requestCancellation) &&
+                    string.Equals(query, orderForm.Address.Trim(), StringComparison.Ordinal))
+                {
+                    suggestions = results.Take(5).ToArray();
+                }
+            }
+            finally
+            {
+                suggestionsRequestGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+            suggestionError = "Address suggestions are unavailable for this account.";
+        }
+        catch (KeyNotFoundException)
+        {
+            suggestionError = "Restaurant settings are unavailable.";
+        }
+        finally
+        {
+            if (ReferenceEquals(suggestionsCancellation, requestCancellation))
+            {
+                suggestionsLoading = false;
+                suggestionsCancellation = null;
+            }
+
+            requestCancellation.Dispose();
+        }
+    }
+
+    private void SelectAddressSuggestion(AddressSuggestion suggestion)
+    {
+        suggestionsCancellation?.Cancel();
+        suggestionsCancellation = null;
+        suggestionsLoading = false;
+        suggestions = [];
+        suggestionError = null;
+        orderForm.Address = suggestion.Label;
+        orderForm.Latitude = suggestion.Latitude;
+        orderForm.Longitude = suggestion.Longitude;
+        addressLocationFound = true;
     }
 
     private async Task SaveOrderAsync()
@@ -206,6 +335,7 @@ else
         orderForm.Notes = order.Notes ?? string.Empty;
         orderForm.Latitude = order.Latitude;
         orderForm.Longitude = order.Longitude;
+        addressLocationFound = order.LocationFound;
         ClearMessages();
     }
 
@@ -264,12 +394,20 @@ else
         orderForm.Latitude = null;
         orderForm.Longitude = null;
         orderForm.AssignedDriverId = null;
+        addressLocationFound = false;
+        suggestions = [];
+        suggestionError = null;
     }
 
     private void ClearMessages()
     {
         message = null;
         errorMessage = null;
+    }
+
+    public void Dispose()
+    {
+        suggestionsCancellation?.Cancel();
     }
 
     private sealed class OrderRow(ManagerOrderDto order)

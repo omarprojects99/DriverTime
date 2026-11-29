@@ -25,6 +25,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ILocationBroadcaster, InMemoryLocationBroadcaster>();
         services.AddSingleton<OpenRouteServiceRequestGate>();
         services.AddSingleton<OpenRouteServiceRouteCache>();
+        services.AddSingleton<OpenRouteServiceGeocodingCache>();
         services.AddHttpClient<OpenRouteServiceClient>(client =>
         {
             client.BaseAddress = new Uri("https://api.openrouteservice.org/");

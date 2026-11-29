@@ -85,6 +85,27 @@ public sealed class ManagerService(
         return await repository.GetActiveDriversAsync(restaurantId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AddressSuggestion>> GetAddressSuggestionsAsync(
+        string address,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        address = address?.Trim() ?? string.Empty;
+        if (address.Length < 3)
+        {
+            return [];
+        }
+
+        var restaurant = await repository.FindRestaurantAsync(restaurantId, cancellationToken)
+            ?? throw NotFound("Restaurant");
+        var suggestions = await geocodingService.GetSuggestionsAsync(
+            address,
+            geocodingSettings.CountryCode,
+            new GeoCoordinate(restaurant.Latitude, restaurant.Longitude),
+            cancellationToken);
+        return suggestions.Take(5).ToArray();
+    }
+
     public async Task<OrderLocationResult> CreateOrderAsync(
         CreateOrderRequest request,
         CancellationToken cancellationToken = default)

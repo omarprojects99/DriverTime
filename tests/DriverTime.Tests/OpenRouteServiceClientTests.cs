@@ -54,6 +54,38 @@ public sealed class OpenRouteServiceClientTests
         Assert.True(result.DurationSeconds > 0);
     }
 
+    [Fact]
+    public async Task GeocodingSuggestions_UsesCountryAndRestaurantFocusAndCachesResults()
+    {
+        var handler = new RecordingHandler(
+            HttpStatusCode.OK,
+            """
+            {"features":[
+              {"properties":{"label":"One"},"geometry":{"coordinates":[7.4,51.5]}},
+              {"properties":{"label":"Two"},"geometry":{"coordinates":[7.5,51.6]}}
+            ]}
+            """);
+        var (service, apiKey) = CreateClient(handler);
+
+        var first = await service.GetSuggestionsAsync(
+            "Dortmund",
+            "DE",
+            new GeoCoordinate(51.5483, 7.5300));
+        var repeated = await service.GetSuggestionsAsync(
+            "Dortmund",
+            "DE",
+            new GeoCoordinate(51.5483, 7.5300));
+
+        Assert.Equal(2, first.Count);
+        Assert.Equal(first, repeated);
+        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(apiKey, handler.AuthorizationHeader);
+        Assert.Contains("boundary.country=DE", handler.RequestUri);
+        Assert.Contains("size=5", handler.RequestUri);
+        Assert.Contains("focus.point.lon=7.53", handler.RequestUri);
+        Assert.Contains("focus.point.lat=51.5483", handler.RequestUri);
+    }
+
     private static (OpenRouteServiceClient Service, string ApiKey) CreateClient(RecordingHandler handler)
     {
         var apiKey = $"unit-test-{Guid.NewGuid():N}";
@@ -72,6 +104,7 @@ public sealed class OpenRouteServiceClientTests
             configuration,
             new OpenRouteServiceRequestGate(new FixedTimeProvider(Now)),
             new OpenRouteServiceRouteCache(),
+            new OpenRouteServiceGeocodingCache(new FixedTimeProvider(Now)),
             new FixedTimeProvider(Now),
             NullLogger<OpenRouteServiceClient>.Instance);
         return (service, apiKey);
@@ -82,12 +115,14 @@ public sealed class OpenRouteServiceClientTests
         public int RequestCount { get; private set; }
         public string? AuthorizationHeader { get; private set; }
         public string? RequestBody { get; private set; }
+        public string? RequestUri { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             RequestCount++;
+            RequestUri = request.RequestUri?.ToString();
             AuthorizationHeader = request.Headers.GetValues("Authorization").Single();
             RequestBody = request.Content is null
                 ? null

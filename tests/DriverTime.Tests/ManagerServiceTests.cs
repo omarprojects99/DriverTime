@@ -142,6 +142,41 @@ public class ManagerServiceTests
         Assert.Null(order.Longitude);
     }
 
+    [Fact]
+    public async Task GetAddressSuggestions_UsesRestaurantBiasCountryAndLimitsToFive()
+    {
+        var repository = CreateRepository();
+        repository.Restaurants.Add(ManagerRestaurantId, new Restaurant
+        {
+            Id = ManagerRestaurantId,
+            Name = "Restaurant",
+            Latitude = 51.5483,
+            Longitude = 7.5300
+        });
+        var geocoding = new FakeGeocodingService
+        {
+            Suggestions = Enumerable.Range(1, 6)
+                .Select(index => new AddressSuggestion(
+                    $"Suggestion {index}",
+                    51.5 + index / 1000d,
+                    7.4 + index / 1000d))
+                .ToArray()
+        };
+        var service = new ManagerService(
+            CreateCurrentUser(),
+            repository,
+            TimeProvider.System,
+            geocoding,
+            new GeocodingSettings("DE"));
+
+        var suggestions = await service.GetAddressSuggestionsAsync("Dortmund");
+
+        Assert.Equal(5, suggestions.Count);
+        Assert.Equal("Dortmund", geocoding.LastAddress);
+        Assert.Equal("DE", geocoding.LastCountryCode);
+        Assert.Equal(new GeoCoordinate(51.5483, 7.5300), geocoding.LastFocus);
+    }
+
     [Theory]
     [InlineData(OrderStatus.Preparing)]
     [InlineData(OrderStatus.Ready)]
@@ -200,6 +235,23 @@ public class ManagerServiceTests
 
     private sealed class FakeGeocodingService : IGeocodingService
     {
+        public IReadOnlyList<AddressSuggestion> Suggestions { get; init; } = [];
+        public string? LastAddress { get; private set; }
+        public string? LastCountryCode { get; private set; }
+        public GeoCoordinate? LastFocus { get; private set; }
+
+        public Task<IReadOnlyList<AddressSuggestion>> GetSuggestionsAsync(
+            string address,
+            string countryCode,
+            GeoCoordinate? focus,
+            CancellationToken cancellationToken = default)
+        {
+            LastAddress = address;
+            LastCountryCode = countryCode;
+            LastFocus = focus;
+            return Task.FromResult(Suggestions);
+        }
+
         public Task<GeoCoordinate?> GeocodeAsync(
             string address,
             string countryCode,

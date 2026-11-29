@@ -11,6 +11,7 @@ public sealed class OpenRouteServiceClient(
     IConfiguration configuration,
     OpenRouteServiceRequestGate requestGate,
     OpenRouteServiceRouteCache routeCache,
+    OpenRouteServiceGeocodingCache geocodingCache,
     TimeProvider timeProvider,
     ILogger<OpenRouteServiceClient> logger) : IRouteService, IGeocodingService
 {
@@ -132,26 +133,44 @@ public sealed class OpenRouteServiceClient(
         GeoCoordinate? focus,
         CancellationToken cancellationToken = default)
     {
+        var first = (await GetSuggestionsAsync(address, countryCode, focus, cancellationToken))
+            .FirstOrDefault();
+        return first is null ? null : new GeoCoordinate(first.Latitude, first.Longitude);
+    }
+
+    public async Task<IReadOnlyList<AddressSuggestion>> GetSuggestionsAsync(
+        string address,
+        string countryCode,
+        GeoCoordinate? focus,
+        CancellationToken cancellationToken = default)
+    {
+        address = address.Trim();
+        countryCode = countryCode.Trim().ToUpperInvariant();
+        if (address.Length < 3)
+        {
+            return [];
+        }
+
+        var cacheKey = OpenRouteServiceGeocodingCache.CreateKey(address, countryCode, focus);
+        if (geocodingCache.TryGet(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
         var key = GetApiKey();
         if (key is null)
         {
             LogUnavailable("missing-key");
-            return null;
+            return [];
         }
 
         if (!await requestGate.TryAcquireAsync(OpenRouteServiceEndpoint.Geocoding, cancellationToken))
         {
             LogUnavailable("rate-limit");
-            return null;
+            return [];
         }
 
-        var query = $"geocode/search?text={Uri.EscapeDataString(address)}" +
-            $"&boundary.country={Uri.EscapeDataString(countryCode)}&size=1";
-        if (focus is not null)
-        {
-            query += $"&focus.point.lon={focus.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
-                $"&focus.point.lat={focus.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-        }
+        var query = BuildGeocodingQuery(address, countryCode, focus, 5);
 
         try
         {
@@ -159,35 +178,41 @@ public sealed class OpenRouteServiceClient(
             if (!request.Headers.TryAddWithoutValidation("Authorization", key))
             {
                 LogUnavailable("invalid-authorization-header");
-                return null;
+                return [];
             }
+
             using var response = await httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 LogUnavailable(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
                     ? "quota"
                     : $"http-{(int)response.StatusCode}");
-                return null;
+                return [];
             }
 
             using var payload = await JsonDocument.ParseAsync(
                 await response.Content.ReadAsStreamAsync(cancellationToken),
                 cancellationToken: cancellationToken);
             var features = payload.RootElement.GetProperty("features");
-            if (features.GetArrayLength() == 0)
-            {
-                return null;
-            }
-
-            var coordinates = features[0]
-                .GetProperty("geometry")
-                .GetProperty("coordinates");
-            var longitude = coordinates[0].GetDouble();
-            var latitude = coordinates[1].GetDouble();
-            return double.IsFinite(latitude) && latitude is >= -90 and <= 90 &&
-                   double.IsFinite(longitude) && longitude is >= -180 and <= 180
-                ? new GeoCoordinate(latitude, longitude)
-                : null;
+            var results = features.EnumerateArray()
+                .Select(feature =>
+                {
+                    var coordinates = feature.GetProperty("geometry").GetProperty("coordinates");
+                    var longitude = coordinates[0].GetDouble();
+                    var latitude = coordinates[1].GetDouble();
+                    var label = feature.GetProperty("properties").GetProperty("label").GetString();
+                    return double.IsFinite(latitude) && latitude is >= -90 and <= 90 &&
+                           double.IsFinite(longitude) && longitude is >= -180 and <= 180 &&
+                           !string.IsNullOrWhiteSpace(label)
+                        ? new AddressSuggestion(label, latitude, longitude)
+                        : null;
+                })
+                .Where(suggestion => suggestion is not null)
+                .Take(5)
+                .Select(suggestion => suggestion!)
+                .ToArray();
+            geocodingCache.Set(cacheKey, results);
+            return results;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -196,43 +221,60 @@ public sealed class OpenRouteServiceClient(
         catch (OperationCanceledException)
         {
             LogUnavailable("timeout");
-            return null;
+            return [];
         }
         catch (HttpRequestException)
         {
             LogUnavailable("network");
-            return null;
+            return [];
         }
         catch (IOException)
         {
             LogUnavailable("network");
-            return null;
+            return [];
         }
         catch (JsonException)
         {
             LogUnavailable("invalid-response");
-            return null;
+            return [];
         }
         catch (KeyNotFoundException)
         {
             LogUnavailable("invalid-response");
-            return null;
+            return [];
         }
         catch (IndexOutOfRangeException)
         {
             LogUnavailable("invalid-response");
-            return null;
+            return [];
         }
         catch (InvalidOperationException)
         {
             LogUnavailable("invalid-response");
-            return null;
+            return [];
         }
         catch (FormatException)
         {
             LogUnavailable("invalid-response");
-            return null;
+            return [];
         }
+    }
+
+    private static string BuildGeocodingQuery(
+        string address,
+        string countryCode,
+        GeoCoordinate? focus,
+        int size)
+    {
+        var query = $"geocode/search?text={Uri.EscapeDataString(address)}" +
+            $"&boundary.country={Uri.EscapeDataString(countryCode)}&size={size}";
+        if (focus is not null)
+        {
+            query += $"&focus.point.lon={focus.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
+                $"&focus.point.lat={focus.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        }
+
+        return query;
     }
 
     private string? GetApiKey() =>

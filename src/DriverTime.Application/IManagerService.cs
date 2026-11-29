@@ -27,6 +27,10 @@ public interface IManagerService
     Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<AddressSuggestion>> GetAddressSuggestionsAsync(
+        string address,
+        CancellationToken cancellationToken = default);
+
     Task<OrderLocationResult> CreateOrderAsync(
         CreateOrderRequest request,
         CancellationToken cancellationToken = default);
