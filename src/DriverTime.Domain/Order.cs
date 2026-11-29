@@ -45,6 +45,37 @@ public class Order
         AssignedDriverId = driverId;
     }
 
+    public void MarkOnDelivery()
+    {
+        if (Status is not (OrderStatus.New or OrderStatus.Preparing or OrderStatus.Ready))
+        {
+            throw new InvalidOperationException($"A {Status} order cannot be started for delivery.");
+        }
+
+        Status = OrderStatus.OnDelivery;
+    }
+
+    public void MarkDelivered()
+    {
+        if (Status != OrderStatus.OnDelivery)
+        {
+            throw new InvalidOperationException("Only an order OnDelivery can be marked delivered.");
+        }
+
+        Status = OrderStatus.Delivered;
+    }
+
+    public void RestoreAfterCancelledDelivery(OrderStatus previousStatus)
+    {
+        if (Status != OrderStatus.OnDelivery ||
+            previousStatus is not (OrderStatus.New or OrderStatus.Preparing or OrderStatus.Ready))
+        {
+            throw new InvalidOperationException("The order cannot be restored from its current delivery state.");
+        }
+
+        Status = previousStatus;
+    }
+
     public void Cancel()
     {
         if (Status is OrderStatus.OnDelivery or OrderStatus.Delivered or OrderStatus.Cancelled)

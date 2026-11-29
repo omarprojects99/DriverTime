@@ -17,5 +17,9 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
             .WithMany()
             .HasForeignKey(delivery => delivery.DriverId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(delivery => delivery.DriverId)
+            .IsUnique()
+            .HasDatabaseName("IX_Deliveries_DriverId_Open")
+            .HasFilter("\"Status\" IN ('Active', 'Delivered')");
     }
 }

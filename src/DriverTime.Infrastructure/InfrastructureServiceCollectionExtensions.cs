@@ -17,6 +17,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IManagerRepository, ManagerRepository>();
+        services.AddScoped<IDriverRepository, DriverRepository>();
         return services;
     }
 }

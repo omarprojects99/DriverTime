@@ -7,4 +7,6 @@ public class DeliveryOrder
     public Guid OrderId { get; set; }
 
     public int StopNumber { get; set; }
+
+    public OrderStatus? PreviousOrderStatus { get; set; }
 }

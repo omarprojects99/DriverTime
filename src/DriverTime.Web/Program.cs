@@ -19,6 +19,9 @@ builder.Services
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IManagerService, ManagerService>();
+builder.Services.AddScoped<IDriverService, DriverService>();
+builder.Services.AddScoped<DriverLocationInterop>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services

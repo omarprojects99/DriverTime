@@ -184,6 +184,53 @@ td {
     color: #a32020;
 }
 
+.location-banner {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    color: #123d22;
+    background: #d9f5e1;
+    font-size: 1.15rem;
+    font-weight: 750;
+}
+
+.location-message {
+    color: #34495e;
+}
+
+.driver-delivery-card,
+.driver-order-card {
+    margin-block: 1rem;
+    padding: 1.25rem;
+    border: 1px solid #dce4e9;
+    border-radius: 0.85rem;
+    background: #fff;
+}
+
+.driver-action {
+    width: 100%;
+    min-height: 3.75rem;
+    margin-block: 0.35rem;
+    font-size: 1.1rem;
+}
+
+#components-reconnect-modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    color: #17212b;
+    background: rgb(243 246 248 / 94%);
+    font-weight: 700;
+    text-align: center;
+}
+
+#components-reconnect-modal.components-reconnect-show {
+    display: flex;
+}
+
 @media (min-width: 42rem) {
     .top-bar {
         padding-inline: max(1.5rem, calc((100% - 68rem) / 2));
@@ -191,5 +238,11 @@ td {
 
     .role-menu {
         padding-inline: max(1.5rem, calc((100% - 68rem) / 2));
+    }
+
+    .driver-action {
+        width: auto;
+        min-width: 14rem;
+        margin-right: 0.5rem;
     }
 }

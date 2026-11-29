@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@using DriverTime.Web
+@inject DriverLocationInterop LocationInterop
 
 <div class="app-shell">
     <header class="top-bar">
@@ -7,11 +9,13 @@
             <Authorized Context="auth">
                 <div class="account-actions">
                     <span class="account-email">@auth.User.Identity?.Name</span>
-                    <form action="/Account/Logout" method="post">
+                    <form @ref="logoutForm" action="/Account/Logout" method="post"
+                          @onsubmit="LogoutAsync" @onsubmit:preventDefault="true">
                         <AntiforgeryToken />
                         <button class="button button-secondary" type="submit">Logout</button>
                     </form>
                 </div>
+
             </Authorized>
             <NotAuthorized>
                 <a class="button button-primary" href="/Account/Login">Login</a>
@@ -41,3 +45,9 @@
         @Body
     </main>
 </div>
+
+@code {
+    private ElementReference logoutForm;
+
+    private Task LogoutAsync() => LocationInterop.StopAndSubmitAsync(logoutForm);
+}

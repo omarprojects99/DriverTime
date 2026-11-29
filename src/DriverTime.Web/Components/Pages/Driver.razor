@@ -1,8 +1,265 @@
 @page "/driver"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Driver)]
+@implements IAsyncDisposable
+@using DriverTime.Domain
+@using DriverTime.Web
+@using Microsoft.JSInterop
+@inject IDriverService DriverService
+@inject DriverLocationInterop LocationInterop
 
 <PageTitle>Driver</PageTitle>
 
 <h1>My deliveries</h1>
-<p>Driver delivery tools will be available here.</p>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <p role="status">@message</p>
+}
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <p class="form-error" role="alert">@errorMessage</p>
+}
+
+@if (dashboard?.CurrentDelivery is { } currentDelivery)
+{
+    @if (locationSharing)
+    {
+        <p class="location-banner" role="status">Location sharing is ON</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(locationMessage))
+    {
+        <p class="location-message" role="status">@locationMessage</p>
+    }
+
+    <section class="driver-delivery-card">
+        <h2>Current delivery</h2>
+        <p><strong>Address:</strong> @currentDelivery.Address</p>
+        @if (!string.IsNullOrWhiteSpace(currentDelivery.Notes))
+        {
+            <p><strong>Notes:</strong> @currentDelivery.Notes</p>
+        }
+        <p>Status: @(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning to restaurant")</p>
+        @if (currentDelivery.Status == DeliveryStatus.Active)
+        {
+            <button class="button button-primary driver-action" type="button" @onclick="MarkDeliveredAsync">
+                Delivered
+            </button>
+            <button class="button button-secondary driver-action" type="button" @onclick="CancelDeliveryAsync">
+                Cancel delivery
+            </button>
+        }
+        else
+        {
+            <button class="button button-primary driver-action" type="button" @onclick="MarkReturnedAsync">
+                Back at restaurant
+            </button>
+        }
+    </section>
+}
+
+<section class="driver-delivery-card">
+    <h2>Assigned orders</h2>
+    @if (dashboard is null)
+    {
+        <p>Loading assigned orders...</p>
+    }
+    else if (dashboard.AssignedOrders.Count == 0)
+    {
+        <p>No assigned orders are waiting.</p>
+    }
+    else
+    {
+        @foreach (var order in dashboard.AssignedOrders)
+        {
+            <article class="driver-order-card" @key="order.Id">
+                <h3>@order.Address</h3>
+                @if (!string.IsNullOrWhiteSpace(order.Notes))
+                {
+                    <p><strong>Notes:</strong> @order.Notes</p>
+                }
+                <p>Status: @order.Status</p>
+                <button class="button button-primary driver-action" type="button"
+                        disabled="@(dashboard.CurrentDelivery is not null)"
+                        @onclick="() => StartDeliveryAsync(order.Id)">
+                    Start delivery
+                </button>
+                @if (dashboard.CurrentDelivery is not null)
+                {
+                    <p>Finish the current delivery before starting another.</p>
+                }
+            </article>
+        }
+    }
+</section>
+
+@code {
+    private DriverDashboardDto? dashboard;
+    private bool locationSharing;
+    private string? locationMessage;
+    private string? message;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await RefreshDashboardAsync();
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && dashboard?.CurrentDelivery is not null)
+        {
+            await StartLocationSharingAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task StartDeliveryAsync(Guid orderId)
+    {
+        ClearMessages();
+        try
+        {
+            await DriverService.StartDeliveryAsync(orderId);
+            await RefreshDashboardAsync();
+            await StartLocationSharingAsync();
+            message = "Delivery started.";
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task MarkDeliveredAsync()
+    {
+        ClearMessages();
+        try
+        {
+            await DriverService.MarkDeliveredAsync();
+            await RefreshDashboardAsync();
+            message = "Order marked delivered. Location sharing continues while you return.";
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task MarkReturnedAsync()
+    {
+        ClearMessages();
+        try
+        {
+            await DriverService.MarkReturnedAsync();
+            await LocationInterop.StopAsync();
+            locationSharing = false;
+            locationMessage = null;
+            await RefreshDashboardAsync();
+            message = "You are back at the restaurant. Location sharing is off.";
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task CancelDeliveryAsync()
+    {
+        ClearMessages();
+        try
+        {
+            await DriverService.CancelDeliveryAsync();
+            await LocationInterop.StopAsync();
+            locationSharing = false;
+            locationMessage = null;
+            await RefreshDashboardAsync();
+            message = "Delivery cancelled. Location sharing is off.";
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task RefreshDashboardAsync() =>
+        dashboard = await DriverService.GetDashboardAsync();
+
+    private async Task StartLocationSharingAsync()
+    {
+        try
+        {
+            locationSharing = await LocationInterop.StartAsync(
+                RecordLocationAsync,
+                HandleLocationErrorAsync);
+            if (locationSharing)
+            {
+                locationMessage = "Waiting for a GPS location.";
+            }
+        }
+        catch (JSException)
+        {
+            locationSharing = false;
+            locationMessage = "Location sharing could not start. You can continue using the delivery buttons.";
+        }
+    }
+
+    private async Task RecordLocationAsync(BrowserLocation location)
+    {
+        try
+        {
+            await DriverService.RecordLocationAsync(
+                location.Latitude,
+                location.Longitude,
+                location.TimestampUtc);
+            locationMessage = "GPS location sent.";
+        }
+        catch (Exception exception) when (IsExpectedOperationError(exception))
+        {
+            locationMessage = $"GPS update was not saved: {exception.Message}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleLocationErrorAsync(string code)
+    {
+        locationSharing = code is "timeout" or "positionUnavailable";
+        locationMessage = code switch
+        {
+            "permissionDenied" =>
+                "Location permission was denied. Delivery buttons still work without GPS.",
+            "positionUnavailable" =>
+                "Your position is unavailable right now. Delivery buttons still work without GPS.",
+            "timeout" =>
+                "GPS is taking too long to respond. Delivery buttons still work without GPS.",
+            "unsupported" =>
+                "This browser does not support location sharing. Delivery buttons still work without GPS.",
+            "circuitDisconnected" =>
+                "The server connection was lost, so location sharing stopped. Reconnect before continuing.",
+            _ => "Location sharing is unavailable. Delivery buttons still work without GPS."
+        };
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static bool IsExpectedOperationError(Exception exception) =>
+        exception is ArgumentException or
+            InvalidOperationException or
+            KeyNotFoundException or
+            UnauthorizedAccessException;
+
+    private void ClearMessages()
+    {
+        message = null;
+        errorMessage = null;
+    }
+
+    public async ValueTask DisposeAsync() =>
+        await LocationInterop.StopAsync();
+}

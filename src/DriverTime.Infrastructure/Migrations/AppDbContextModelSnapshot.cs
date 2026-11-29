@@ -56,7 +56,10 @@ namespace DriverTime.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DriverId");
+                    b.HasIndex("DriverId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Deliveries_DriverId_Open")
+                        .HasFilter("\"Status\" IN ('Active', 'Delivered')");
 
                     b.ToTable("Deliveries");
                 });
@@ -69,13 +72,16 @@ namespace DriverTime.Infrastructure.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PreviousOrderStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("StopNumber")
                         .HasColumnType("integer");
 
                     b.HasKey("DeliveryId", "OrderId");
 
-                    b.HasIndex("OrderId")
-                        .IsUnique();
+                    b.HasIndex("OrderId");
 
                     b.HasIndex("DeliveryId", "StopNumber")
                         .IsUnique();
