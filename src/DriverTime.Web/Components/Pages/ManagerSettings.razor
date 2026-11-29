@@ -1,0 +1,92 @@
+@page "/manager/settings"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = AppRoles.Manager)]
+@using System.ComponentModel.DataAnnotations
+@inject IManagerService ManagerService
+
+<PageTitle>Restaurant settings</PageTitle>
+
+<h1>Restaurant settings</h1>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <p role="status">@message</p>
+}
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <p class="form-error" role="alert">@errorMessage</p>
+}
+
+<section class="message-card">
+    <EditForm Model="form" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <label for="restaurant-name">Restaurant name</label>
+        <InputText id="restaurant-name" @bind-Value="form.Name" />
+        <ValidationMessage For="() => form.Name" />
+
+        <label for="restaurant-latitude">Latitude</label>
+        <InputNumber id="restaurant-latitude" @bind-Value="form.Latitude" />
+        <ValidationMessage For="() => form.Latitude" />
+
+        <label for="restaurant-longitude">Longitude</label>
+        <InputNumber id="restaurant-longitude" @bind-Value="form.Longitude" />
+        <ValidationMessage For="() => form.Longitude" />
+
+        <label for="prep-minutes">Next-order prep minutes (1–60)</label>
+        <InputNumber id="prep-minutes" @bind-Value="form.NextOrderPrepMinutes" />
+        <ValidationMessage For="() => form.NextOrderPrepMinutes" />
+
+        <button class="button button-primary" type="submit">Save settings</button>
+    </EditForm>
+</section>
+
+@code {
+    private readonly SettingsForm form = new();
+    private string? message;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await ManagerService.GetRestaurantSettingsAsync();
+        form.Name = settings.Name;
+        form.Latitude = settings.Latitude;
+        form.Longitude = settings.Longitude;
+        form.NextOrderPrepMinutes = settings.NextOrderPrepMinutes;
+    }
+
+    private async Task SaveAsync()
+    {
+        message = null;
+        errorMessage = null;
+        try
+        {
+            await ManagerService.UpdateRestaurantSettingsAsync(new UpdateRestaurantSettingsRequest(
+                form.Name,
+                form.Latitude,
+                form.Longitude,
+                form.NextOrderPrepMinutes));
+            message = "Restaurant settings saved.";
+        }
+        catch (ArgumentException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private sealed class SettingsForm
+    {
+        [Required, StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Range(-90, 90)]
+        public double Latitude { get; set; }
+
+        [Range(-180, 180)]
+        public double Longitude { get; set; }
+
+        [Range(1, 60)]
+        public int NextOrderPrepMinutes { get; set; } = 8;
+    }
+}

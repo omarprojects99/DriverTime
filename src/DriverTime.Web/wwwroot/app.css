@@ -131,6 +131,59 @@ input {
     font: inherit;
 }
 
+textarea,
+select {
+    width: 100%;
+    min-height: 2.9rem;
+    margin: 0.35rem 0 1rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #98aab6;
+    border-radius: 0.5rem;
+    background: #fff;
+    font: inherit;
+}
+
+.table-scroll {
+    overflow-x: auto;
+    margin-block: 1rem;
+    border: 1px solid #dce4e9;
+    border-radius: 0.75rem;
+    background: #fff;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 0.75rem;
+    border-bottom: 1px solid #e5ebef;
+    text-align: left;
+    vertical-align: top;
+}
+
+.action-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem;
+}
+
+.filter-row {
+    max-width: 22rem;
+}
+
+.form-error {
+    color: #a32020;
+}
+
 @media (min-width: 42rem) {
     .top-bar {
         padding-inline: max(1.5rem, calc((100% - 68rem) / 2));

@@ -9,7 +9,6 @@
                     <span class="account-email">@auth.User.Identity?.Name</span>
                     <form action="/Account/Logout" method="post">
                         <AntiforgeryToken />
-                        <input type="hidden" name="returnUrl" value="/Account/Login" />
                         <button class="button button-secondary" type="submit">Logout</button>
                     </form>
                 </div>
@@ -26,6 +25,7 @@
                 <NavLink href="/manager" Match="NavLinkMatch.All">Dashboard</NavLink>
                 <NavLink href="/manager/drivers">Drivers</NavLink>
                 <NavLink href="/manager/orders">Orders</NavLink>
+                <NavLink href="/manager/settings">Settings</NavLink>
             </nav>
         </Authorized>
     </AuthorizeView>

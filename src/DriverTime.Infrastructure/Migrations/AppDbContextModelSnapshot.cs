@@ -161,13 +161,16 @@ namespace DriverTime.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("AssignedDriverId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<double>("Latitude")
+                    b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
-                    b.Property<double>("Longitude")
+                    b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
                     b.Property<string>("Notes")
@@ -186,6 +189,8 @@ namespace DriverTime.Infrastructure.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedDriverId");
 
                     b.HasIndex("RestaurantId");
 
@@ -476,6 +481,11 @@ namespace DriverTime.Infrastructure.Migrations
 
             modelBuilder.Entity("DriverTime.Domain.Order", b =>
                 {
+                    b.HasOne("DriverTime.Domain.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedDriverId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("DriverTime.Domain.Restaurant", null)
                         .WithMany()
                         .HasForeignKey("RestaurantId")

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using DriverTime.Application;
 
 namespace DriverTime.Infrastructure;
 
@@ -15,6 +16,7 @@ public static class InfrastructureServiceCollectionExtensions
                 "Connection string 'DefaultConnection' is not configured.");
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<IManagerRepository, ManagerRepository>();
         return services;
     }
 }

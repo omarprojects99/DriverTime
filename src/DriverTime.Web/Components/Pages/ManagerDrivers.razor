@@ -1,8 +1,205 @@
 @page "/manager/drivers"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
+@using System.ComponentModel.DataAnnotations
+@inject IManagerService ManagerService
 
 <PageTitle>Drivers</PageTitle>
 
 <h1>Drivers</h1>
-<p>Driver management will be available here.</p>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <p role="status">@message</p>
+}
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <p class="form-error" role="alert">@errorMessage</p>
+}
+
+<section class="message-card">
+    <h2>Add a driver</h2>
+    <EditForm Model="createDriver" OnValidSubmit="CreateDriverAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label for="driver-name">Name</label>
+        <InputText id="driver-name" @bind-Value="createDriver.Name" />
+        <ValidationMessage For="() => createDriver.Name" />
+
+        <label for="driver-email">Email</label>
+        <InputText id="driver-email" type="email" autocomplete="email" @bind-Value="createDriver.Email" />
+        <ValidationMessage For="() => createDriver.Email" />
+
+        <label for="driver-password">Initial password</label>
+        <InputText id="driver-password" type="password" autocomplete="new-password" @bind-Value="createDriver.InitialPassword" />
+        <ValidationMessage For="() => createDriver.InitialPassword" />
+
+        <button class="button button-primary" type="submit">Create driver</button>
+    </EditForm>
+</section>
+
+@if (editingDriverId is Guid)
+{
+    <section class="message-card">
+        <h2>Edit driver name</h2>
+        <EditForm Model="editDriver" OnValidSubmit="SaveDriverNameAsync">
+            <DataAnnotationsValidator />
+            <label for="edit-driver-name">Name</label>
+            <InputText id="edit-driver-name" @bind-Value="editDriver.Name" />
+            <ValidationMessage For="() => editDriver.Name" />
+            <button class="button button-primary" type="submit">Save name</button>
+            <button class="button button-secondary" type="button" @onclick="CancelEdit">Cancel</button>
+        </EditForm>
+    </section>
+}
+
+<h2>Restaurant drivers</h2>
+@if (drivers.Count == 0)
+{
+    <p>No drivers found.</p>
+}
+else
+{
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>Name</th><th>Email</th><th>Status</th><th>Active</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var driver in drivers)
+                {
+                    <tr>
+                        <td>@driver.Name</td>
+                        <td>@driver.Email</td>
+                        <td>@driver.Status</td>
+                        <td>@(driver.IsActive ? "Active" : "Inactive")</td>
+                        <td class="action-cell">
+                            <button class="button button-secondary" type="button" @onclick="() => BeginEdit(driver)">Edit name</button>
+                            <button class="button button-secondary" type="button" @onclick="() => SetActiveAsync(driver)">
+                                @(driver.IsActive ? "Deactivate" : "Reactivate")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<ManagerDriverDto> drivers = [];
+    private readonly CreateDriverForm createDriver = new();
+    private readonly EditDriverForm editDriver = new();
+    private Guid? editingDriverId;
+    private string? message;
+    private string? errorMessage;
+
+    protected override Task OnInitializedAsync() => LoadDriversAsync();
+
+    private async Task LoadDriversAsync()
+    {
+        drivers = await ManagerService.GetDriversAsync();
+    }
+
+    private async Task CreateDriverAsync()
+    {
+        ClearMessages();
+        try
+        {
+            await ManagerService.CreateDriverAsync(new CreateDriverRequest(
+                createDriver.Name,
+                createDriver.Email,
+                createDriver.InitialPassword));
+            createDriver.Name = string.Empty;
+            createDriver.Email = string.Empty;
+            createDriver.InitialPassword = string.Empty;
+            message = "Driver created.";
+            await LoadDriversAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void BeginEdit(ManagerDriverDto driver)
+    {
+        editingDriverId = driver.Id;
+        editDriver.Name = driver.Name;
+        ClearMessages();
+    }
+
+    private void CancelEdit() => editingDriverId = null;
+
+    private async Task SaveDriverNameAsync()
+    {
+        if (editingDriverId is not Guid driverId)
+        {
+            return;
+        }
+
+        ClearMessages();
+        try
+        {
+            await ManagerService.UpdateDriverNameAsync(driverId, editDriver.Name);
+            editingDriverId = null;
+            message = "Driver name updated.";
+            await LoadDriversAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (KeyNotFoundException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task SetActiveAsync(ManagerDriverDto driver)
+    {
+        ClearMessages();
+        try
+        {
+            await ManagerService.SetDriverActiveAsync(driver.Id, !driver.IsActive);
+            message = driver.IsActive ? "Driver deactivated." : "Driver reactivated.";
+            await LoadDriversAsync();
+        }
+        catch (KeyNotFoundException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void ClearMessages()
+    {
+        message = null;
+        errorMessage = null;
+    }
+
+    private sealed class CreateDriverForm
+    {
+        [Required, StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string InitialPassword { get; set; } = string.Empty;
+    }
+
+    private sealed class EditDriverForm
+    {
+        [Required, StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+    }
+}

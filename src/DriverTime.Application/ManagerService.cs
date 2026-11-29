@@ -1,0 +1,300 @@
+using DriverTime.Domain;
+using System.Net.Mail;
+
+namespace DriverTime.Application;
+
+public sealed class ManagerService(
+    ICurrentUser currentUser,
+    IManagerRepository repository,
+    TimeProvider timeProvider) : IManagerService
+{
+    public async Task<IReadOnlyList<ManagerDriverDto>> GetDriversAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        return await repository.GetDriversAsync(restaurantId, cancellationToken);
+    }
+
+    public async Task<ManagerDriverDto> CreateDriverAsync(
+        CreateDriverRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var name = RequiredText(request.Name, "Driver name", 200);
+        var email = RequiredText(request.Email, "Email", 256);
+        ValidateEmail(email);
+        if (string.IsNullOrWhiteSpace(request.InitialPassword))
+        {
+            throw new ArgumentException("An initial password is required.", nameof(request));
+        }
+
+        return await repository.CreateDriverAsync(
+            restaurantId,
+            name,
+            email,
+            request.InitialPassword,
+            cancellationToken);
+    }
+
+    public async Task UpdateDriverNameAsync(
+        Guid driverId,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        name = RequiredText(name, "Driver name", 200);
+        if (!await repository.UpdateDriverNameAsync(restaurantId, driverId, name, cancellationToken))
+        {
+            throw NotFound("Driver");
+        }
+    }
+
+    public async Task SetDriverActiveAsync(
+        Guid driverId,
+        bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        if (!await repository.SetDriverActiveAsync(restaurantId, driverId, isActive, cancellationToken))
+        {
+            throw NotFound("Driver");
+        }
+    }
+
+    public async Task<IReadOnlyList<ManagerOrderDto>> GetTodayOrdersAsync(
+        OrderStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var nowUtc = timeProvider.GetUtcNow();
+        var startUtc = new DateTimeOffset(nowUtc.UtcDateTime.Date, TimeSpan.Zero);
+        return await repository.GetOrdersAsync(
+            restaurantId,
+            startUtc,
+            startUtc.AddDays(1),
+            status,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        return await repository.GetActiveDriversAsync(restaurantId, cancellationToken);
+    }
+
+    public async Task<Guid> CreateOrderAsync(
+        CreateOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        ValidateOrderDetails(request.Address, request.Notes, request.Latitude, request.Longitude);
+
+        var order = new Order
+        {
+            Id = Guid.NewGuid(),
+            RestaurantId = restaurantId,
+            Address = request.Address.Trim(),
+            Notes = NormalizeNotes(request.Notes),
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
+            CreatedAtUtc = timeProvider.GetUtcNow(),
+            Status = OrderStatus.New
+        };
+
+        if (request.AssignedDriverId is Guid driverId)
+        {
+            await RequireActiveDriverAsync(restaurantId, driverId, cancellationToken);
+            order.AssignDriver(driverId);
+        }
+
+        await repository.AddOrderAsync(order, cancellationToken);
+        return order.Id;
+    }
+
+    public async Task UpdateOrderAsync(
+        Guid orderId,
+        UpdateOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        ValidateOrderDetails(request.Address, request.Notes, request.Latitude, request.Longitude);
+        var order = await RequireOrderAsync(restaurantId, orderId, cancellationToken);
+        order.UpdateDetails(
+            request.Address.Trim(),
+            NormalizeNotes(request.Notes),
+            request.Latitude,
+            request.Longitude);
+        await repository.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AssignOrderDriverAsync(
+        Guid orderId,
+        Guid? driverId,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var order = await RequireOrderAsync(restaurantId, orderId, cancellationToken);
+        if (driverId is Guid assignedDriverId)
+        {
+            await RequireActiveDriverAsync(restaurantId, assignedDriverId, cancellationToken);
+        }
+
+        order.AssignDriver(driverId);
+        await repository.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CancelOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var order = await RequireOrderAsync(restaurantId, orderId, cancellationToken);
+        order.Cancel();
+        await repository.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<RestaurantSettingsDto> GetRestaurantSettingsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var restaurant = await repository.FindRestaurantAsync(restaurantId, cancellationToken)
+            ?? throw NotFound("Restaurant");
+        return new RestaurantSettingsDto(
+            restaurant.Name,
+            restaurant.Latitude,
+            restaurant.Longitude,
+            restaurant.NextOrderPrepMinutes);
+    }
+
+    public async Task UpdateRestaurantSettingsAsync(
+        UpdateRestaurantSettingsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var restaurantId = await GetManagerRestaurantIdAsync();
+        var name = RequiredText(request.Name, "Restaurant name", 200);
+        ValidateCoordinates(request.Latitude, request.Longitude);
+        if (request.NextOrderPrepMinutes is < 1 or > 60)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(request),
+                "Next-order prep minutes must be between 1 and 60.");
+        }
+
+        var restaurant = await repository.FindRestaurantAsync(restaurantId, cancellationToken)
+            ?? throw NotFound("Restaurant");
+        restaurant.Name = name;
+        restaurant.Latitude = request.Latitude;
+        restaurant.Longitude = request.Longitude;
+        restaurant.NextOrderPrepMinutes = request.NextOrderPrepMinutes;
+        await repository.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Guid> GetManagerRestaurantIdAsync()
+    {
+        var user = await currentUser.GetCurrentUserAsync();
+        if (!string.Equals(user.Role, AppRoles.Manager, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("Manager access is required.");
+        }
+
+        return user.RestaurantId
+            ?? throw new UnauthorizedAccessException("The signed-in manager has no restaurant assigned.");
+    }
+
+    private async Task<Order> RequireOrderAsync(
+        Guid restaurantId,
+        Guid orderId,
+        CancellationToken cancellationToken) =>
+        await repository.FindOrderAsync(restaurantId, orderId, cancellationToken)
+        ?? throw NotFound("Order");
+
+    private async Task RequireActiveDriverAsync(
+        Guid restaurantId,
+        Guid driverId,
+        CancellationToken cancellationToken)
+    {
+        if (await repository.FindActiveDriverAsync(restaurantId, driverId, cancellationToken) is null)
+        {
+            throw new InvalidOperationException("The selected driver is not active in this restaurant.");
+        }
+    }
+
+    private static void ValidateOrderDetails(
+        string address,
+        string? notes,
+        double? latitude,
+        double? longitude)
+    {
+        RequiredText(address, "Order address", 500);
+        if (notes?.Length > 2000)
+        {
+            throw new ArgumentException("Order notes cannot exceed 2000 characters.", nameof(notes));
+        }
+
+        ValidateOptionalCoordinates(latitude, longitude);
+    }
+
+    private static void ValidateOptionalCoordinates(double? latitude, double? longitude)
+    {
+        if (latitude.HasValue != longitude.HasValue)
+        {
+            throw new ArgumentException("Enter both latitude and longitude, or leave both blank.");
+        }
+
+        if (latitude is double lat && longitude is double lon)
+        {
+            ValidateCoordinates(lat, lon);
+        }
+    }
+
+    private static void ValidateCoordinates(double latitude, double longitude)
+    {
+        if (!double.IsFinite(latitude) || latitude is < -90 or > 90)
+        {
+            throw new ArgumentOutOfRangeException(nameof(latitude), "Latitude must be between -90 and 90.");
+        }
+
+        if (!double.IsFinite(longitude) || longitude is < -180 or > 180)
+        {
+            throw new ArgumentOutOfRangeException(nameof(longitude), "Longitude must be between -180 and 180.");
+        }
+    }
+
+    private static string RequiredText(string? value, string field, int maxLength)
+    {
+        var normalized = value?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new ArgumentException($"{field} is required.");
+        }
+
+        if (normalized.Length > maxLength)
+        {
+            throw new ArgumentException($"{field} cannot exceed {maxLength} characters.");
+        }
+
+        return normalized;
+    }
+
+    private static string? NormalizeNotes(string? notes) =>
+        string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
+    private static void ValidateEmail(string email)
+    {
+        try
+        {
+            if (!string.Equals(new MailAddress(email).Address, email, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Enter a valid email address.", nameof(email));
+            }
+        }
+        catch (FormatException exception)
+        {
+            throw new ArgumentException("Enter a valid email address.", nameof(email), exception);
+        }
+    }
+
+    private static KeyNotFoundException NotFound(string entity) =>
+        new($"{entity} was not found for this restaurant.");
+}

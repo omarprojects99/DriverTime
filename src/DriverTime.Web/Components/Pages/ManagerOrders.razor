@@ -1,8 +1,280 @@
 @page "/manager/orders"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
+@using System.ComponentModel.DataAnnotations
+@using DriverTime.Domain
+@inject IManagerService ManagerService
 
 <PageTitle>Orders</PageTitle>
 
 <h1>Orders</h1>
-<p>Order management will be available here.</p>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <p role="status">@message</p>
+}
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <p class="form-error" role="alert">@errorMessage</p>
+}
+
+<section class="message-card">
+    <h2>@(editingOrderId.HasValue ? "Edit order" : "Create order")</h2>
+    <EditForm Model="orderForm" OnValidSubmit="SaveOrderAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <label for="order-address">Delivery address</label>
+        <InputText id="order-address" @bind-Value="orderForm.Address" />
+        <ValidationMessage For="() => orderForm.Address" />
+
+        <label for="order-notes">Notes (optional)</label>
+        <InputTextArea id="order-notes" @bind-Value="orderForm.Notes" />
+
+        <div class="form-grid">
+            <div>
+                <label for="order-latitude">Latitude (optional)</label>
+                <InputNumber id="order-latitude" @bind-Value="orderForm.Latitude" />
+            </div>
+            <div>
+                <label for="order-longitude">Longitude (optional)</label>
+                <InputNumber id="order-longitude" @bind-Value="orderForm.Longitude" />
+            </div>
+        </div>
+
+        @if (editingOrderId is null)
+        {
+            <label for="new-order-driver">Assign active driver (optional)</label>
+            <InputSelect id="new-order-driver" @bind-Value="orderForm.AssignedDriverId">
+                <option value="">Unassigned</option>
+                @foreach (var driver in activeDrivers)
+                {
+                    <option value="@driver.Id">@driver.Name</option>
+                }
+            </InputSelect>
+        }
+
+        <button class="button button-primary" type="submit">@(editingOrderId.HasValue ? "Save changes" : "Create order")</button>
+        @if (editingOrderId.HasValue)
+        {
+            <button class="button button-secondary" type="button" @onclick="CancelEdit">Cancel edit</button>
+        }
+    </EditForm>
+</section>
+
+<div class="filter-row">
+    <label for="status-filter">Today's order status</label>
+    <InputSelect id="status-filter" @bind-Value="statusFilter" @bind-Value:after="LoadOrdersAsync">
+        <option value="">All statuses</option>
+        @foreach (var status in Enum.GetValues<OrderStatus>())
+        {
+            <option value="@status">@status</option>
+        }
+    </InputSelect>
+</div>
+<p>Today's orders use the UTC calendar day (00:00 UTC through, but not including, 00:00 UTC tomorrow).</p>
+
+@if (orderRows.Count == 0)
+{
+    <p>No orders found for this UTC day and status.</p>
+}
+else
+{
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>Created (UTC)</th><th>Address</th><th>Notes</th><th>Status</th><th>Assigned driver</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in orderRows)
+                {
+                    <tr>
+                        <td>@row.Order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@row.Order.Address</td>
+                        <td>@(row.Order.Notes ?? "—")</td>
+                        <td>@row.Order.Status</td>
+                        <td>
+                            <InputSelect aria-label="Assigned driver" @bind-Value="row.SelectedDriverId">
+                                <option value="">Unassigned</option>
+                                @foreach (var driver in activeDrivers)
+                                {
+                                    <option value="@driver.Id">@driver.Name</option>
+                                }
+                            </InputSelect>
+                            <button class="button button-secondary" type="button" @onclick="() => AssignDriverAsync(row)">Assign</button>
+                        </td>
+                        <td class="action-cell">
+                            @if (row.Order.Status == OrderStatus.New)
+                            {
+                                <button class="button button-secondary" type="button" @onclick="() => BeginEdit(row.Order)">Edit</button>
+                            }
+                            @if (row.Order.Status is not (OrderStatus.Cancelled or OrderStatus.Delivered or OrderStatus.OnDelivery))
+                            {
+                                <button class="button button-secondary" type="button" @onclick="() => CancelOrderAsync(row.Order)">Cancel order</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<OrderRow> orderRows = [];
+    private IReadOnlyList<ActiveDriverOption> activeDrivers = [];
+    private readonly OrderForm orderForm = new();
+    private OrderStatus? statusFilter;
+    private Guid? editingOrderId;
+    private string? message;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        activeDrivers = await ManagerService.GetActiveDriversAsync();
+        await LoadOrdersAsync();
+    }
+
+    private async Task LoadOrdersAsync()
+    {
+        var orders = await ManagerService.GetTodayOrdersAsync(statusFilter);
+        orderRows = orders.Select(order => new OrderRow(order)).ToList();
+    }
+
+    private async Task SaveOrderAsync()
+    {
+        ClearMessages();
+        try
+        {
+            if (editingOrderId is Guid orderId)
+            {
+                await ManagerService.UpdateOrderAsync(orderId, new UpdateOrderRequest(
+                    orderForm.Address,
+                    orderForm.Notes,
+                    orderForm.Latitude,
+                    orderForm.Longitude));
+                message = "Order updated.";
+                CancelEdit();
+            }
+            else
+            {
+                await ManagerService.CreateOrderAsync(new CreateOrderRequest(
+                    orderForm.Address,
+                    orderForm.Notes,
+                    orderForm.Latitude,
+                    orderForm.Longitude,
+                    orderForm.AssignedDriverId));
+                ResetForm();
+                message = "Order created.";
+            }
+
+            await LoadOrdersAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (KeyNotFoundException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void BeginEdit(ManagerOrderDto order)
+    {
+        editingOrderId = order.Id;
+        orderForm.Address = order.Address;
+        orderForm.Notes = order.Notes ?? string.Empty;
+        orderForm.Latitude = order.Latitude;
+        orderForm.Longitude = order.Longitude;
+        ClearMessages();
+    }
+
+    private void CancelEdit()
+    {
+        editingOrderId = null;
+        ResetForm();
+    }
+
+    private async Task AssignDriverAsync(OrderRow row)
+    {
+        ClearMessages();
+        try
+        {
+            await ManagerService.AssignOrderDriverAsync(row.Order.Id, row.SelectedDriverId);
+            message = "Order assignment updated.";
+            await LoadOrdersAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (KeyNotFoundException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task CancelOrderAsync(ManagerOrderDto order)
+    {
+        ClearMessages();
+        try
+        {
+            await ManagerService.CancelOrderAsync(order.Id);
+            message = "Order cancelled.";
+            await LoadOrdersAsync();
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (KeyNotFoundException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void ResetForm()
+    {
+        orderForm.Address = string.Empty;
+        orderForm.Notes = string.Empty;
+        orderForm.Latitude = null;
+        orderForm.Longitude = null;
+        orderForm.AssignedDriverId = null;
+    }
+
+    private void ClearMessages()
+    {
+        message = null;
+        errorMessage = null;
+    }
+
+    private sealed class OrderRow(ManagerOrderDto order)
+    {
+        public ManagerOrderDto Order { get; } = order;
+        public Guid? SelectedDriverId { get; set; } = order.AssignedDriverId;
+    }
+
+    private sealed class OrderForm
+    {
+        [Required, StringLength(500)]
+        public string Address { get; set; } = string.Empty;
+
+        [StringLength(2000)]
+        public string? Notes { get; set; }
+
+        public double? Latitude { get; set; }
+
+        public double? Longitude { get; set; }
+
+        public Guid? AssignedDriverId { get; set; }
+    }
+}

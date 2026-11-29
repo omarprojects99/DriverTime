@@ -18,6 +18,7 @@ builder.Services
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<IManagerService, ManagerService>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services
@@ -53,8 +54,7 @@ app.MapRazorComponents<App>()
 app.MapPost(
         "/Account/Logout",
         async (
-            SignInManager<ApplicationUser> signInManager,
-            [Microsoft.AspNetCore.Mvc.FromForm] string returnUrl) =>
+            SignInManager<ApplicationUser> signInManager) =>
         {
             await signInManager.SignOutAsync();
             return Results.LocalRedirect("/Account/Login");

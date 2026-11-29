@@ -1,0 +1,279 @@
+using DriverTime.Application;
+using DriverTime.Domain;
+using Xunit;
+
+namespace DriverTime.Tests;
+
+public class ManagerServiceTests
+{
+    private static readonly Guid ManagerRestaurantId =
+        Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private static readonly Guid OtherRestaurantId =
+        Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    [Fact]
+    public async Task GetTodayOrders_ReturnsOnlyCurrentRestaurantOrders()
+    {
+        var repository = CreateRepository();
+        repository.Orders.Add((ManagerRestaurantId, NewOrder(ManagerRestaurantId)));
+        repository.Orders.Add((OtherRestaurantId, NewOrder(OtherRestaurantId)));
+
+        var orders = await CreateService(repository).GetTodayOrdersAsync();
+
+        var order = Assert.Single(orders);
+        Assert.Equal(ManagerRestaurantId, repository.Orders.Single(item => item.Order.Id == order.Id).RestaurantId);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_FromAnotherRestaurant_FailsAsNotFound()
+    {
+        var repository = CreateRepository();
+        var order = NewOrder(OtherRestaurantId);
+        repository.Orders.Add((OtherRestaurantId, order));
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            CreateService(repository).UpdateOrderAsync(
+                order.Id,
+                new UpdateOrderRequest("New address", null, null, null)));
+
+        Assert.Equal("Address", order.Address);
+    }
+
+    [Fact]
+    public async Task AssignOrderDriver_FromAnotherRestaurant_FailsAsNotFound()
+    {
+        var repository = CreateRepository();
+        var order = NewOrder(OtherRestaurantId);
+        repository.Orders.Add((OtherRestaurantId, order));
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            CreateService(repository).AssignOrderDriverAsync(order.Id, Guid.NewGuid()));
+
+        Assert.Null(order.AssignedDriverId);
+    }
+
+    [Fact]
+    public async Task CancelOrder_FromAnotherRestaurant_FailsAsNotFound()
+    {
+        var repository = CreateRepository();
+        var order = NewOrder(OtherRestaurantId);
+        repository.Orders.Add((OtherRestaurantId, order));
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            CreateService(repository).CancelOrderAsync(order.Id));
+
+        Assert.Equal(OrderStatus.New, order.Status);
+    }
+
+    [Fact]
+    public async Task AssignDriver_FromAnotherRestaurant_IsRejected()
+    {
+        var repository = CreateRepository();
+        var order = NewOrder(ManagerRestaurantId);
+        var otherDriver = new ActiveDriverOption(Guid.NewGuid(), "Other restaurant driver");
+        repository.Orders.Add((ManagerRestaurantId, order));
+        repository.Drivers.Add((OtherRestaurantId, otherDriver));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateService(repository).AssignOrderDriverAsync(order.Id, otherDriver.Id));
+
+        Assert.Null(order.AssignedDriverId);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(61)]
+    public async Task UpdateRestaurantSettings_InvalidPrepMinutes_IsRejected(int prepMinutes)
+    {
+        var repository = CreateRepository();
+        repository.Restaurants.Add(ManagerRestaurantId, new Restaurant
+        {
+            Id = ManagerRestaurantId,
+            Name = "Restaurant"
+        });
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            CreateService(repository).UpdateRestaurantSettingsAsync(
+                new UpdateRestaurantSettingsRequest("Restaurant", 0, 0, prepMinutes)));
+    }
+
+    [Fact]
+    public async Task GetRestaurantSettings_UsesCurrentRestaurantOnly()
+    {
+        var repository = CreateRepository();
+        repository.Restaurants.Add(ManagerRestaurantId, new Restaurant
+        {
+            Id = ManagerRestaurantId,
+            Name = "My restaurant",
+            NextOrderPrepMinutes = 8
+        });
+        repository.Restaurants.Add(OtherRestaurantId, new Restaurant
+        {
+            Id = OtherRestaurantId,
+            Name = "Other restaurant",
+            NextOrderPrepMinutes = 12
+        });
+
+        var settings = await CreateService(repository).GetRestaurantSettingsAsync();
+
+        Assert.Equal("My restaurant", settings.Name);
+        Assert.Equal(8, settings.NextOrderPrepMinutes);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Preparing)]
+    [InlineData(OrderStatus.Ready)]
+    public void Cancel_FromPreparingOrReady_MarksOrderCancelled(OrderStatus status)
+    {
+        var order = NewOrder(ManagerRestaurantId);
+        order.Status = status;
+
+        order.Cancel();
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.OnDelivery)]
+    [InlineData(OrderStatus.Delivered)]
+    [InlineData(OrderStatus.Cancelled)]
+    public void Cancel_FromNonCancellableStatus_Throws(OrderStatus status)
+    {
+        var order = NewOrder(ManagerRestaurantId);
+        order.Status = status;
+
+        Assert.Throws<InvalidOperationException>(order.Cancel);
+    }
+
+    [Fact]
+    public void UpdateDetails_WhenNotNew_Throws()
+    {
+        var order = NewOrder(ManagerRestaurantId);
+        order.Status = OrderStatus.Preparing;
+
+        Assert.Throws<InvalidOperationException>(() =>
+            order.UpdateDetails("Changed", null, null, null));
+    }
+
+    private static Order NewOrder(Guid restaurantId) => new()
+    {
+        Id = Guid.NewGuid(),
+        RestaurantId = restaurantId,
+        Address = "Address",
+        CreatedAtUtc = DateTimeOffset.UtcNow
+    };
+
+    private static FakeCurrentUser CreateCurrentUser() =>
+        new(new CurrentUserInfo("manager-id", ManagerRestaurantId, AppRoles.Manager));
+
+    private static FakeManagerRepository CreateRepository() => new();
+
+    private static ManagerService CreateService(FakeManagerRepository repository) =>
+        new(CreateCurrentUser(), repository, TimeProvider.System);
+
+    private sealed class FakeCurrentUser(CurrentUserInfo user) : ICurrentUser
+    {
+        public Task<CurrentUserInfo> GetCurrentUserAsync() => Task.FromResult(user);
+    }
+
+    private sealed class FakeManagerRepository : IManagerRepository
+    {
+        public List<(Guid RestaurantId, Order Order)> Orders { get; } = [];
+        public List<(Guid RestaurantId, ActiveDriverOption Driver)> Drivers { get; } = [];
+        public Dictionary<Guid, Restaurant> Restaurants { get; } = [];
+
+        public Task<IReadOnlyList<ManagerDriverDto>> GetDriversAsync(
+            Guid restaurantId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ManagerDriverDto>>([]);
+
+        public Task<ManagerDriverDto> CreateDriverAsync(
+            Guid restaurantId,
+            string name,
+            string email,
+            string initialPassword,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new ManagerDriverDto(Guid.NewGuid(), name, email, DriverStatus.AtRestaurant, true));
+
+        public Task<bool> UpdateDriverNameAsync(
+            Guid restaurantId,
+            Guid driverId,
+            string name,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<bool> SetDriverActiveAsync(
+            Guid restaurantId,
+            Guid driverId,
+            bool isActive,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<IReadOnlyList<ManagerOrderDto>> GetOrdersAsync(
+            Guid restaurantId,
+            DateTimeOffset startUtc,
+            DateTimeOffset endUtc,
+            OrderStatus? status,
+            CancellationToken cancellationToken)
+        {
+            var result = Orders
+                .Where(item =>
+                    item.RestaurantId == restaurantId &&
+                    item.Order.CreatedAtUtc >= startUtc &&
+                    item.Order.CreatedAtUtc < endUtc &&
+                    (!status.HasValue || item.Order.Status == status))
+                .Select(item => new ManagerOrderDto(
+                    item.Order.Id,
+                    item.Order.Address,
+                    item.Order.Latitude,
+                    item.Order.Longitude,
+                    item.Order.Notes,
+                    item.Order.CreatedAtUtc,
+                    item.Order.ReadyAtUtc,
+                    item.Order.Status,
+                    item.Order.AssignedDriverId,
+                    null))
+                .ToArray();
+            return Task.FromResult<IReadOnlyList<ManagerOrderDto>>(result);
+        }
+
+        public Task<Order?> FindOrderAsync(
+            Guid restaurantId,
+            Guid orderId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Orders
+                .Where(item => item.RestaurantId == restaurantId)
+                .Select(item => item.Order)
+                .FirstOrDefault(order => order.Id == orderId));
+
+        public Task<ActiveDriverOption?> FindActiveDriverAsync(
+            Guid restaurantId,
+            Guid driverId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Drivers
+                .Where(item => item.RestaurantId == restaurantId)
+                .Select(item => item.Driver)
+                .FirstOrDefault(driver => driver.Id == driverId));
+
+        public Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(
+            Guid restaurantId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ActiveDriverOption>>(Drivers
+                .Where(item => item.RestaurantId == restaurantId)
+                .Select(item => item.Driver)
+                .ToArray());
+
+        public Task AddOrderAsync(Order order, CancellationToken cancellationToken)
+        {
+            Orders.Add((order.RestaurantId, order));
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<Restaurant?> FindRestaurantAsync(
+            Guid restaurantId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Restaurants.GetValueOrDefault(restaurantId));
+    }
+}

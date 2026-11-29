@@ -13,6 +13,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.Address).IsRequired().HasMaxLength(500);
         builder.Property(order => order.RestaurantId).IsRequired();
         builder.Property(order => order.Notes).HasMaxLength(2000);
+        builder.Property(order => order.AssignedDriverId);
         builder.Property(order => order.CreatedAtUtc).IsRequired();
         builder.Property(order => order.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.HasIndex(order => order.RestaurantId);
@@ -20,5 +21,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .WithMany()
             .HasForeignKey(order => order.RestaurantId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Driver>()
+            .WithMany()
+            .HasForeignKey(order => order.AssignedDriverId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
