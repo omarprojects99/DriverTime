@@ -18,6 +18,17 @@ public sealed class OpenRouteServiceClient(
     private static readonly TimeSpan RouteCacheTtl = TimeSpan.FromMinutes(2);
     private readonly string? apiKey = configuration["OpenRouteService:ApiKey"];
 
+    public static Uri CreateBaseAddress(IConfiguration configuration)
+    {
+        var baseUrl = configuration["OpenRouteService:BaseUrl"]?.Trim();
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            baseUrl = "https://api.heigit.org";
+        }
+
+        return new Uri($"{baseUrl.TrimEnd('/')}/", UriKind.Absolute);
+    }
+
     public async Task<RouteResult> GetRouteAsync(
         GeoCoordinate from,
         GeoCoordinate to,
@@ -32,23 +43,37 @@ public sealed class OpenRouteServiceClient(
         var key = GetApiKey();
         if (key is null)
         {
-            LogUnavailable("missing-key");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.KeyMissing));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.KeyMissing);
         }
 
         if (!await requestGate.TryAcquireAsync(OpenRouteServiceEndpoint.Directions, cancellationToken))
         {
-            LogUnavailable("rate-limit");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.RateLimited));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.RateLimited);
         }
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "v2/directions/driving-car");
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                "openrouteservice/v2/directions/driving-car");
             if (!request.Headers.TryAddWithoutValidation("Authorization", key))
             {
-                LogUnavailable("invalid-authorization-header");
-                return ApproximateAndCache(cacheKey, from, to);
+                LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+                return ApproximateAndCache(
+                    cacheKey,
+                    from,
+                    to,
+                    OpenRouteServiceFailureCategory.InvalidResponse);
             }
 
             request.Content = JsonContent.Create(new
@@ -62,10 +87,9 @@ public sealed class OpenRouteServiceClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                LogUnavailable(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
-                    ? "quota"
-                    : $"http-{(int)response.StatusCode}");
-                return ApproximateAndCache(cacheKey, from, to);
+                var failure = GetFailureCategory(response.StatusCode);
+                LogUnavailable(LogCategory(failure));
+                return ApproximateAndCache(cacheKey, from, to, failure);
             }
 
             using var payload = await JsonDocument.ParseAsync(
@@ -87,43 +111,75 @@ public sealed class OpenRouteServiceClient(
         }
         catch (OperationCanceledException)
         {
-            LogUnavailable("timeout");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (HttpRequestException)
         {
-            LogUnavailable("network");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (IOException)
         {
-            LogUnavailable("network");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (JsonException)
         {
-            LogUnavailable("invalid-response");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (KeyNotFoundException)
         {
-            LogUnavailable("invalid-response");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (InvalidOperationException)
         {
-            LogUnavailable("invalid-response");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (FormatException)
         {
-            LogUnavailable("invalid-response");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (IndexOutOfRangeException)
         {
-            LogUnavailable("invalid-response");
-            return ApproximateAndCache(cacheKey, from, to);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return ApproximateAndCache(
+                cacheKey,
+                from,
+                to,
+                OpenRouteServiceFailureCategory.InvalidResponse);
         }
     }
 
@@ -133,10 +189,18 @@ public sealed class OpenRouteServiceClient(
         GeoCoordinate? focus,
         CancellationToken cancellationToken = default)
     {
-        var result = await GetSuggestionsAsync(address, countryCode, focus, cancellationToken);
+        var result = await QueryGeocodingAsync(
+            "search",
+            address,
+            countryCode,
+            focus,
+            1,
+            cancellationToken);
         var first = result.Suggestions.FirstOrDefault();
         return first is null
-            ? new GeocodingResult(null, result.FailureCategory ?? GeocodingFailureCategory.NotFound)
+            ? new GeocodingResult(
+                null,
+                result.FailureCategory ?? OpenRouteServiceFailureCategory.NotFound)
             : new GeocodingResult(new GeoCoordinate(first.Latitude, first.Longitude), null);
     }
 
@@ -145,6 +209,21 @@ public sealed class OpenRouteServiceClient(
         string countryCode,
         GeoCoordinate? focus,
         CancellationToken cancellationToken = default)
+        => await QueryGeocodingAsync(
+            "autocomplete",
+            address,
+            countryCode,
+            focus,
+            5,
+            cancellationToken);
+
+    private async Task<AddressSuggestionsResult> QueryGeocodingAsync(
+        string endpoint,
+        string address,
+        string countryCode,
+        GeoCoordinate? focus,
+        int size,
+        CancellationToken cancellationToken)
     {
         address = address.Trim();
         countryCode = countryCode.Trim().ToUpperInvariant();
@@ -153,36 +232,40 @@ public sealed class OpenRouteServiceClient(
             return new AddressSuggestionsResult([], null);
         }
 
-        var cacheKey = OpenRouteServiceGeocodingCache.CreateKey(address, countryCode, focus);
+        var cacheKey = OpenRouteServiceGeocodingCache.CreateKey(
+            endpoint,
+            address,
+            countryCode,
+            focus);
         if (geocodingCache.TryGet(cacheKey, out var cached))
         {
             return cached.Count == 0
-                ? new AddressSuggestionsResult(cached, GeocodingFailureCategory.NotFound)
+                ? new AddressSuggestionsResult(cached, OpenRouteServiceFailureCategory.NotFound)
                 : new AddressSuggestionsResult(cached, null);
         }
 
         var key = GetApiKey();
         if (key is null)
         {
-            LogUnavailable("missing-key");
-            return FailedGeocoding(GeocodingFailureCategory.KeyMissing);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.KeyMissing));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.KeyMissing);
         }
 
         if (!await requestGate.TryAcquireAsync(OpenRouteServiceEndpoint.Geocoding, cancellationToken))
         {
-            LogUnavailable("rate-limit");
-            return FailedGeocoding(GeocodingFailureCategory.RateLimited);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.RateLimited));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.RateLimited);
         }
 
-        var query = BuildGeocodingQuery(address, countryCode, focus, 5);
+        var query = BuildGeocodingQuery(endpoint, address, countryCode, focus, size);
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, query);
             if (!request.Headers.TryAddWithoutValidation("Authorization", key))
             {
-                LogUnavailable("invalid-authorization-header");
-                return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+                LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+                return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
             }
 
             using var response = await httpClient.SendAsync(request, cancellationToken);
@@ -221,7 +304,7 @@ public sealed class OpenRouteServiceClient(
             var suggestions = results.ToArray();
             geocodingCache.Set(cacheKey, suggestions);
             return suggestions.Length == 0
-                ? new AddressSuggestionsResult(suggestions, GeocodingFailureCategory.NotFound)
+                ? new AddressSuggestionsResult(suggestions, OpenRouteServiceFailureCategory.NotFound)
                 : new AddressSuggestionsResult(suggestions, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -230,75 +313,80 @@ public sealed class OpenRouteServiceClient(
         }
         catch (OperationCanceledException)
         {
-            LogUnavailable("timeout");
-            return FailedGeocoding(GeocodingFailureCategory.Unavailable);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (HttpRequestException)
         {
-            LogUnavailable("network");
-            return FailedGeocoding(GeocodingFailureCategory.Unavailable);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (IOException)
         {
-            LogUnavailable("network");
-            return FailedGeocoding(GeocodingFailureCategory.Unavailable);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.Unavailable));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.Unavailable);
         }
         catch (JsonException)
         {
-            LogUnavailable("invalid-response");
-            return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (KeyNotFoundException)
         {
-            LogUnavailable("invalid-response");
-            return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (IndexOutOfRangeException)
         {
-            LogUnavailable("invalid-response");
-            return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (InvalidOperationException)
         {
-            LogUnavailable("invalid-response");
-            return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
         }
         catch (FormatException)
         {
-            LogUnavailable("invalid-response");
-            return FailedGeocoding(GeocodingFailureCategory.InvalidResponse);
+            LogUnavailable(LogCategory(OpenRouteServiceFailureCategory.InvalidResponse));
+            return FailedGeocoding(OpenRouteServiceFailureCategory.InvalidResponse);
         }
     }
 
-    private static AddressSuggestionsResult FailedGeocoding(GeocodingFailureCategory category) =>
+    private static AddressSuggestionsResult FailedGeocoding(OpenRouteServiceFailureCategory category) =>
         new([], category);
 
-    private static GeocodingFailureCategory GetFailureCategory(System.Net.HttpStatusCode statusCode) =>
+    private static OpenRouteServiceFailureCategory GetFailureCategory(System.Net.HttpStatusCode statusCode) =>
         statusCode switch
         {
+            System.Net.HttpStatusCode.Gone => OpenRouteServiceFailureCategory.EndpointRetired,
             System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden =>
-                GeocodingFailureCategory.KeyRejected,
-            System.Net.HttpStatusCode.TooManyRequests => GeocodingFailureCategory.RateLimited,
-            >= System.Net.HttpStatusCode.InternalServerError => GeocodingFailureCategory.Unavailable,
-            _ => GeocodingFailureCategory.InvalidResponse
+                OpenRouteServiceFailureCategory.KeyRejected,
+            System.Net.HttpStatusCode.TooManyRequests => OpenRouteServiceFailureCategory.RateLimited,
+            >= System.Net.HttpStatusCode.InternalServerError => OpenRouteServiceFailureCategory.Unavailable,
+            _ => OpenRouteServiceFailureCategory.InvalidResponse
         };
 
-    private static string LogCategory(GeocodingFailureCategory category) =>
+    private static string LogCategory(OpenRouteServiceFailureCategory category) =>
         category switch
         {
-            GeocodingFailureCategory.KeyRejected => "key-rejected",
-            GeocodingFailureCategory.RateLimited => "rate-limit",
-            GeocodingFailureCategory.Unavailable => "unavailable",
-            _ => "invalid-response"
+            OpenRouteServiceFailureCategory.NotFound => "NotFound",
+            OpenRouteServiceFailureCategory.KeyMissing => "KeyMissing",
+            OpenRouteServiceFailureCategory.KeyRejected => "KeyRejected",
+            OpenRouteServiceFailureCategory.RateLimited => "RateLimited",
+            OpenRouteServiceFailureCategory.Unavailable => "Unavailable",
+            OpenRouteServiceFailureCategory.EndpointRetired => "EndpointRetired",
+            _ => "InvalidResponse"
         };
 
     private static string BuildGeocodingQuery(
+        string endpoint,
         string address,
         string countryCode,
         GeoCoordinate? focus,
         int size)
     {
-        var query = $"geocode/search?text={Uri.EscapeDataString(address)}" +
+        var query = $"pelias/v1/{endpoint}?text={Uri.EscapeDataString(address)}" +
             $"&boundary.country={Uri.EscapeDataString(countryCode)}&size={size}";
         if (focus is not null)
         {
@@ -315,9 +403,16 @@ public sealed class OpenRouteServiceClient(
     private void LogUnavailable(string category) =>
         logger.LogWarning("OpenRouteService request unavailable ({FailureCategory}).", category);
 
-    private RouteResult ApproximateAndCache(string cacheKey, GeoCoordinate from, GeoCoordinate to)
+    private RouteResult ApproximateAndCache(
+        string cacheKey,
+        GeoCoordinate from,
+        GeoCoordinate to,
+        OpenRouteServiceFailureCategory failureCategory)
     {
-        var fallback = RouteFallback.Calculate(from, to);
+        var fallback = RouteFallback.Calculate(from, to) with
+        {
+            FailureCategory = failureCategory
+        };
         routeCache.Set(cacheKey, timeProvider.GetUtcNow() + RouteCacheTtl, fallback);
         return fallback;
     }

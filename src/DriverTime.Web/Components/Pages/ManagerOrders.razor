@@ -228,7 +228,7 @@ else
                     string.Equals(query, orderForm.Address.Trim(), StringComparison.Ordinal))
                 {
                     suggestions = results.Suggestions.Take(5).ToArray();
-                    if (results.FailureCategory is not null and not GeocodingFailureCategory.NotFound)
+                    if (results.FailureCategory is not null and not OpenRouteServiceFailureCategory.NotFound)
                     {
                         suggestionError = GetGeocodingFailureMessage(results.FailureCategory);
                     }
@@ -409,21 +409,23 @@ else
         errorMessage = null;
     }
 
-    private static string GetGeocodingFailureMessage(GeocodingFailureCategory? category) =>
+    private static string GetGeocodingFailureMessage(OpenRouteServiceFailureCategory? category) =>
         category switch
         {
-            GeocodingFailureCategory.NotFound =>
+            OpenRouteServiceFailureCategory.NotFound =>
                 "Address not found. Try street, number, postal code and city, or set the location manually.",
-            GeocodingFailureCategory.KeyMissing =>
+            OpenRouteServiceFailureCategory.KeyMissing =>
                 "Address lookup is not configured (missing routing key). Set the location manually.",
-            GeocodingFailureCategory.KeyRejected =>
+            OpenRouteServiceFailureCategory.KeyRejected =>
                 "The routing key was rejected. Check the key in the server configuration.",
-            GeocodingFailureCategory.RateLimited =>
+            OpenRouteServiceFailureCategory.RateLimited =>
                 "Too many address lookups right now. Try again in a minute or set the location manually.",
-            GeocodingFailureCategory.Unavailable =>
+            OpenRouteServiceFailureCategory.Unavailable =>
                 "The address service is not reachable. Set the location manually.",
-            GeocodingFailureCategory.InvalidResponse =>
+            OpenRouteServiceFailureCategory.InvalidResponse =>
                 "The address service returned an invalid response. Set the location manually.",
+            OpenRouteServiceFailureCategory.EndpointRetired =>
+                "The address service endpoint has changed. Please update the application.",
             _ => "Address lookup failed. Set the location manually."
         };
 

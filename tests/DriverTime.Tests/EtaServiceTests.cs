@@ -66,6 +66,29 @@ public sealed class EtaServiceTests
     }
 
     [Fact]
+    public async Task Calculate_ApproximateRouteResult_LabelsEtaApproximate()
+    {
+        var routes = new FakeRouteService(
+            new RouteResult(
+                90,
+                1000,
+                true,
+                OpenRouteServiceFailureCategory.EndpointRetired),
+            new RouteResult(
+                300,
+                4000,
+                true,
+                OpenRouteServiceFailureCategory.EndpointRetired));
+        var service = new EtaService(routes, new FixedTimeProvider(Now));
+
+        var result = await service.CalculateAsync(NewWorkItem(DeliveryStatus.Active, Driver));
+
+        Assert.True(result.IsEstimateApproximate);
+        Assert.True(result.EstimatedArrivalAtUtc > Now);
+        Assert.True(result.EstimatedReturnAtUtc > result.EstimatedArrivalAtUtc);
+    }
+
+    [Fact]
     public async Task Calculate_ActiveDeliveryWithoutGps_UsesRestaurantAsOrigin()
     {
         var routes = new FakeRouteService(

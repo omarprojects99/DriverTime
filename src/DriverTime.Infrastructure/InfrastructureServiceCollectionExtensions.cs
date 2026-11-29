@@ -30,7 +30,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<OpenRouteServiceGeocodingCache>();
         services.AddHttpClient<OpenRouteServiceClient>(client =>
         {
-            client.BaseAddress = new Uri("https://api.openrouteservice.org/");
+            client.BaseAddress = OpenRouteServiceClient.CreateBaseAddress(configuration);
             client.Timeout = TimeSpan.FromSeconds(5);
         });
         services.AddTransient<IRouteService>(provider =>

@@ -138,7 +138,7 @@ public class ManagerServiceTests
         var order = Assert.Single(repository.Orders).Order;
         Assert.Equal(order.Id, result.OrderId);
         Assert.False(result.LocationFound);
-        Assert.Equal(GeocodingFailureCategory.NotFound, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.NotFound, result.FailureCategory);
         Assert.Null(order.Latitude);
         Assert.Null(order.Longitude);
     }
@@ -258,7 +258,7 @@ public class ManagerServiceTests
             string countryCode,
             GeoCoordinate? focus,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GeocodingResult(null, GeocodingFailureCategory.NotFound));
+            Task.FromResult(new GeocodingResult(null, OpenRouteServiceFailureCategory.NotFound));
     }
 
     private sealed class FakeManagerRepository : IManagerRepository

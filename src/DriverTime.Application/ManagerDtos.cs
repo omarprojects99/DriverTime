@@ -54,4 +54,4 @@ public sealed record UpdateRestaurantSettingsRequest(
 public sealed record OrderLocationResult(
     Guid OrderId,
     bool LocationFound,
-    GeocodingFailureCategory? FailureCategory = null);
+    OpenRouteServiceFailureCategory? FailureCategory = null);

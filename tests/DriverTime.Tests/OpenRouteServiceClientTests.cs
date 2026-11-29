@@ -34,6 +34,10 @@ public sealed class OpenRouteServiceClientTests
         Assert.Equal(first, cached);
         Assert.Equal(1, handler.RequestCount);
         Assert.True(handler.HasAuthorizationHeader);
+        Assert.Equal(
+            "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+            handler.RequestUri);
+        Assert.Equal(HttpMethod.Post, handler.RequestMethod);
         using var requestBody = JsonDocument.Parse(handler.RequestBody!);
         var coordinates = requestBody.RootElement.GetProperty("coordinates");
         Assert.Equal(7.4001, coordinates[0][0].GetDouble());
@@ -51,6 +55,25 @@ public sealed class OpenRouteServiceClientTests
             new GeoCoordinate(51.51, 7.41));
 
         Assert.True(result.IsApproximate);
+        Assert.Equal(OpenRouteServiceFailureCategory.RateLimited, result.FailureCategory);
+        Assert.True(result.DurationSeconds > 0);
+    }
+
+    [Fact]
+    public async Task Directions_410ReturnsEndpointRetiredAndApproximateFallback()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.Gone, "{}");
+        var service = CreateClient(handler);
+
+        var result = await service.GetRouteAsync(
+            new GeoCoordinate(51.5, 7.4),
+            new GeoCoordinate(51.51, 7.41));
+
+        Assert.Equal(
+            "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+            handler.RequestUri);
+        Assert.True(result.IsApproximate);
+        Assert.Equal(OpenRouteServiceFailureCategory.EndpointRetired, result.FailureCategory);
         Assert.True(result.DurationSeconds > 0);
     }
 
@@ -80,10 +103,51 @@ public sealed class OpenRouteServiceClientTests
         Assert.Equal(first, repeated);
         Assert.Equal(1, handler.RequestCount);
         Assert.True(handler.HasAuthorizationHeader);
+        Assert.StartsWith(
+            "https://api.heigit.org/pelias/v1/autocomplete?",
+            handler.RequestUri);
         Assert.Contains("boundary.country=DE", handler.RequestUri);
         Assert.Contains("size=5", handler.RequestUri);
         Assert.Contains("focus.point.lon=7.53", handler.RequestUri);
         Assert.Contains("focus.point.lat=51.5483", handler.RequestUri);
+    }
+
+    [Fact]
+    public async Task GeocodingSearch_UsesNewEndpointAndParsesPeliasCoordinates()
+    {
+        var handler = new RecordingHandler(
+            HttpStatusCode.OK,
+            """
+            {"features":[
+              {"properties":{"label":"Hauptstraße 1, Dortmund"},"geometry":{"coordinates":[7.4653,51.5136]}}
+            ]}
+            """);
+        var service = CreateClient(handler);
+
+        var result = await service.GeocodeAsync(
+            "Hauptstraße 1, Dortmund",
+            "DE",
+            new GeoCoordinate(51.5, 7.4));
+
+        Assert.Equal(
+            "https://api.heigit.org/pelias/v1/search?text=Hauptstra%C3%9Fe%201%2C%20Dortmund&boundary.country=DE&size=1&focus.point.lon=7.4&focus.point.lat=51.5",
+            handler.RequestUri);
+        Assert.Equal(HttpMethod.Get, handler.RequestMethod);
+        Assert.True(handler.HasAuthorizationHeader);
+        Assert.Equal(new GeoCoordinate(51.5136, 7.4653), result.Coordinate);
+        Assert.Null(result.FailureCategory);
+    }
+
+    [Fact]
+    public async Task GeocodingSearch_410ReturnsEndpointRetired()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.Gone, "{}");
+        var service = CreateClient(handler);
+
+        var result = await service.GeocodeAsync("Dortmund", "DE", null);
+
+        Assert.Equal(OpenRouteServiceFailureCategory.EndpointRetired, result.FailureCategory);
+        Assert.Null(result.Coordinate);
     }
 
     [Fact]
@@ -98,14 +162,14 @@ public sealed class OpenRouteServiceClientTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, GeocodingFailureCategory.KeyRejected)]
-    [InlineData(HttpStatusCode.Forbidden, GeocodingFailureCategory.KeyRejected)]
-    [InlineData(HttpStatusCode.TooManyRequests, GeocodingFailureCategory.RateLimited)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, GeocodingFailureCategory.Unavailable)]
-    [InlineData(HttpStatusCode.BadRequest, GeocodingFailureCategory.InvalidResponse)]
+    [InlineData(HttpStatusCode.Unauthorized, OpenRouteServiceFailureCategory.KeyRejected)]
+    [InlineData(HttpStatusCode.Forbidden, OpenRouteServiceFailureCategory.KeyRejected)]
+    [InlineData(HttpStatusCode.TooManyRequests, OpenRouteServiceFailureCategory.RateLimited)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, OpenRouteServiceFailureCategory.Unavailable)]
+    [InlineData(HttpStatusCode.BadRequest, OpenRouteServiceFailureCategory.InvalidResponse)]
     public async Task Geocoding_MapsHttpFailuresToSafeCategories(
         HttpStatusCode statusCode,
-        GeocodingFailureCategory expectedCategory)
+        OpenRouteServiceFailureCategory expectedCategory)
     {
         var handler = new RecordingHandler(statusCode, "{}");
         var service = CreateClient(handler);
@@ -123,7 +187,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.NotFound, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.NotFound, result.FailureCategory);
     }
 
     [Fact]
@@ -133,7 +197,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.InvalidResponse, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.InvalidResponse, result.FailureCategory);
     }
 
     [Fact]
@@ -143,7 +207,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.Unavailable, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.Unavailable, result.FailureCategory);
     }
 
     [Fact]
@@ -153,7 +217,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.Unavailable, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.Unavailable, result.FailureCategory);
     }
 
     [Fact]
@@ -164,7 +228,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.KeyMissing, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.KeyMissing, result.FailureCategory);
         Assert.Equal(0, handler.RequestCount);
     }
 
@@ -176,7 +240,7 @@ public sealed class OpenRouteServiceClientTests
 
         var result = await service.GeocodeAsync("Dortmund", "DE", null);
 
-        Assert.Equal(GeocodingFailureCategory.RateLimited, result.FailureCategory);
+        Assert.Equal(OpenRouteServiceFailureCategory.RateLimited, result.FailureCategory);
         Assert.Equal(0, handler.RequestCount);
     }
 
@@ -197,7 +261,7 @@ public sealed class OpenRouteServiceClientTests
         var service = new OpenRouteServiceClient(
             new HttpClient(handler)
             {
-                BaseAddress = new Uri("https://api.openrouteservice.org/"),
+                BaseAddress = new Uri("https://api.heigit.org/"),
                 Timeout = TimeSpan.FromSeconds(5)
             },
             configuration,
@@ -209,12 +273,36 @@ public sealed class OpenRouteServiceClientTests
         return service;
     }
 
+    [Theory]
+    [InlineData(null, "https://api.heigit.org/")]
+    [InlineData("https://routing.example.test/custom", "https://routing.example.test/custom/")]
+    public void Infrastructure_UsesConfiguredBaseUrlOrHeiGitDefault(
+        string? configuredBaseUrl,
+        string expectedBaseAddress)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=drivertime"
+        };
+        if (configuredBaseUrl is not null)
+        {
+            values["OpenRouteService:BaseUrl"] = configuredBaseUrl;
+        }
+
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+        Assert.Equal(
+            new Uri(expectedBaseAddress),
+            OpenRouteServiceClient.CreateBaseAddress(configuration));
+    }
+
     private sealed class RecordingHandler(HttpStatusCode statusCode, string responseBody) : HttpMessageHandler
     {
         public int RequestCount { get; private set; }
         public bool HasAuthorizationHeader { get; private set; }
         public string? RequestBody { get; private set; }
         public string? RequestUri { get; private set; }
+        public HttpMethod? RequestMethod { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -222,6 +310,7 @@ public sealed class OpenRouteServiceClientTests
         {
             RequestCount++;
             RequestUri = request.RequestUri?.GetComponents(UriComponents.AbsoluteUri, UriFormat.UriEscaped);
+            RequestMethod = request.Method;
             HasAuthorizationHeader = request.Headers.Contains("Authorization");
             RequestBody = request.Content is null
                 ? null

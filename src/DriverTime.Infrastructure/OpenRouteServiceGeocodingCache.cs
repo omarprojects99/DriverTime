@@ -28,7 +28,11 @@ public sealed class OpenRouteServiceGeocodingCache(TimeProvider timeProvider)
     public void Set(string key, IReadOnlyList<AddressSuggestion> results) =>
         entries[key] = (timeProvider.GetUtcNow() + CacheTtl, results);
 
-    public static string CreateKey(string address, string countryCode, GeoCoordinate? focus)
+    public static string CreateKey(
+        string endpoint,
+        string address,
+        string countryCode,
+        GeoCoordinate? focus)
     {
         var normalizedAddress = address.Trim().ToUpperInvariant();
         var normalizedCountry = countryCode.Trim().ToUpperInvariant();
@@ -36,6 +40,6 @@ public sealed class OpenRouteServiceGeocodingCache(TimeProvider timeProvider)
             ? string.Empty
             : $"{Math.Round(focus.Latitude, 3).ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}," +
               $"{Math.Round(focus.Longitude, 3).ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}";
-        return $"{normalizedCountry}:{focusKey}:{normalizedAddress}";
+        return $"{endpoint}:{normalizedCountry}:{focusKey}:{normalizedAddress}";
     }
 }
