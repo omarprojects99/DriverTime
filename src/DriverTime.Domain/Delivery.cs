@@ -12,7 +12,13 @@ public class Delivery
 
     public DateTimeOffset? ReturnedAtUtc { get; set; }
 
+    public DateTimeOffset? EstimatedArrivalAtUtc { get; set; }
+
     public DateTimeOffset? EstimatedReturnAtUtc { get; set; }
+
+    public DateTimeOffset? EtaLastCalculatedAtUtc { get; set; }
+
+    public DateTimeOffset? EtaCalculationStartedAtUtc { get; set; }
 
     public bool IsEstimateApproximate { get; set; }
 

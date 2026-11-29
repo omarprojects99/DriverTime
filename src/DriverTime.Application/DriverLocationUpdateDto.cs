@@ -13,4 +13,8 @@ public sealed record DriverLocationUpdateDto(
     double? OrderLongitude,
     DriverStatus DriverStatus,
     string OrderAddress,
-    DeliveryStatus DeliveryStatus);
+    DeliveryStatus DeliveryStatus,
+    DateTimeOffset? EstimatedArrivalAtUtc = null,
+    DateTimeOffset? EstimatedReturnAtUtc = null,
+    bool IsEstimateApproximate = false,
+    DateTimeOffset? EtaUpdatedAtUtc = null);

@@ -6,7 +6,9 @@ namespace DriverTime.Application;
 public sealed class ManagerService(
     ICurrentUser currentUser,
     IManagerRepository repository,
-    TimeProvider timeProvider) : IManagerService
+    TimeProvider timeProvider,
+    IGeocodingService geocodingService,
+    GeocodingSettings geocodingSettings) : IManagerService
 {
     public async Task<IReadOnlyList<ManagerDriverDto>> GetDriversAsync(
         CancellationToken cancellationToken = default)
@@ -83,12 +85,18 @@ public sealed class ManagerService(
         return await repository.GetActiveDriversAsync(restaurantId, cancellationToken);
     }
 
-    public async Task<Guid> CreateOrderAsync(
+    public async Task<OrderLocationResult> CreateOrderAsync(
         CreateOrderRequest request,
         CancellationToken cancellationToken = default)
     {
         var restaurantId = await GetManagerRestaurantIdAsync();
         ValidateOrderDetails(request.Address, request.Notes, request.Latitude, request.Longitude);
+        var (latitude, longitude, locationFound) = await ResolveOrderLocationAsync(
+            restaurantId,
+            request.Address,
+            request.Latitude,
+            request.Longitude,
+            cancellationToken);
 
         var order = new Order
         {
@@ -96,8 +104,8 @@ public sealed class ManagerService(
             RestaurantId = restaurantId,
             Address = request.Address.Trim(),
             Notes = NormalizeNotes(request.Notes),
-            Latitude = request.Latitude,
-            Longitude = request.Longitude,
+            Latitude = latitude,
+            Longitude = longitude,
             CreatedAtUtc = timeProvider.GetUtcNow(),
             Status = OrderStatus.New
         };
@@ -109,10 +117,10 @@ public sealed class ManagerService(
         }
 
         await repository.AddOrderAsync(order, cancellationToken);
-        return order.Id;
+        return new OrderLocationResult(order.Id, locationFound);
     }
 
-    public async Task UpdateOrderAsync(
+    public async Task<OrderLocationResult> UpdateOrderAsync(
         Guid orderId,
         UpdateOrderRequest request,
         CancellationToken cancellationToken = default)
@@ -120,12 +128,19 @@ public sealed class ManagerService(
         var restaurantId = await GetManagerRestaurantIdAsync();
         ValidateOrderDetails(request.Address, request.Notes, request.Latitude, request.Longitude);
         var order = await RequireOrderAsync(restaurantId, orderId, cancellationToken);
+        var (latitude, longitude, locationFound) = await ResolveOrderLocationAsync(
+            restaurantId,
+            request.Address,
+            request.Latitude,
+            request.Longitude,
+            cancellationToken);
         order.UpdateDetails(
             request.Address.Trim(),
             NormalizeNotes(request.Notes),
-            request.Latitude,
-            request.Longitude);
+            latitude,
+            longitude);
         await repository.SaveChangesAsync(cancellationToken);
+        return new OrderLocationResult(order.Id, locationFound);
     }
 
     public async Task AssignOrderDriverAsync(
@@ -218,6 +233,30 @@ public sealed class ManagerService(
         {
             throw new InvalidOperationException("The selected driver is not active in this restaurant.");
         }
+    }
+
+    private async Task<(double? Latitude, double? Longitude, bool LocationFound)> ResolveOrderLocationAsync(
+        Guid restaurantId,
+        string address,
+        double? latitude,
+        double? longitude,
+        CancellationToken cancellationToken)
+    {
+        if (latitude.HasValue && longitude.HasValue)
+        {
+            return (latitude, longitude, true);
+        }
+
+        var restaurant = await repository.FindRestaurantAsync(restaurantId, cancellationToken)
+            ?? throw NotFound("Restaurant");
+        var result = await geocodingService.GeocodeAsync(
+            address.Trim(),
+            geocodingSettings.CountryCode,
+            new GeoCoordinate(restaurant.Latitude, restaurant.Longitude),
+            cancellationToken);
+        return result is null
+            ? (null, null, false)
+            : (result.Latitude, result.Longitude, true);
     }
 
     private static void ValidateOrderDetails(

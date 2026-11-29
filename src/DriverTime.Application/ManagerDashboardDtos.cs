@@ -25,7 +25,11 @@ public sealed record ManagerLiveDriverDto(
     double? Latitude,
     double? Longitude,
     DateTimeOffset? TimestampUtc,
-    DriverSignalState SignalState);
+    DriverSignalState SignalState,
+    DateTimeOffset? EstimatedArrivalAtUtc = null,
+    DateTimeOffset? EstimatedReturnAtUtc = null,
+    bool IsEstimateApproximate = false,
+    DateTimeOffset? EtaUpdatedAtUtc = null);
 
 public sealed record ManagerDashboardSnapshotDto(
     Guid RestaurantId,
@@ -42,7 +46,11 @@ public sealed record ManagerDriverLiveRecord(
     double? OrderLongitude,
     double? Latitude,
     double? Longitude,
-    DateTimeOffset? TimestampUtc);
+    DateTimeOffset? TimestampUtc,
+    DateTimeOffset? EstimatedArrivalAtUtc = null,
+    DateTimeOffset? EstimatedReturnAtUtc = null,
+    bool IsEstimateApproximate = false,
+    DateTimeOffset? EtaUpdatedAtUtc = null);
 
 public sealed record ManagerDashboardRepositorySnapshot(
     ManagerRestaurantDto Restaurant,

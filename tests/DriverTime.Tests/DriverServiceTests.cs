@@ -381,7 +381,12 @@ public class DriverServiceTests
             return Task.CompletedTask;
         }
 
+        public Task PublishAlert(Guid restaurantId, DeliveryEtaAlert alert) => Task.CompletedTask;
+
         public IDisposable Subscribe(Guid restaurantId, Func<DriverLocationUpdateDto, Task> handler) =>
+            throw new NotSupportedException();
+
+        public IDisposable SubscribeAlerts(Guid restaurantId, Func<DeliveryEtaAlert, Task> handler) =>
             throw new NotSupportedException();
     }
 }

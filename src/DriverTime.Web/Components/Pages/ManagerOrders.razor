@@ -83,7 +83,7 @@ else
     <div class="table-scroll">
         <table>
             <thead>
-                <tr><th>Created (UTC)</th><th>Address</th><th>Notes</th><th>Status</th><th>Assigned driver</th><th>Actions</th></tr>
+                <tr><th>Created (UTC)</th><th>Address</th><th>Location</th><th>Notes</th><th>Status</th><th>Assigned driver</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 @foreach (var row in orderRows)
@@ -91,6 +91,7 @@ else
                     <tr>
                         <td>@row.Order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
                         <td>@row.Order.Address</td>
+                        <td>@(row.Order.LocationFound ? "Location found" : "Not found")</td>
                         <td>@(row.Order.Notes ?? "—")</td>
                         <td>@row.Order.Status</td>
                         <td>
@@ -148,24 +149,38 @@ else
         {
             if (editingOrderId is Guid orderId)
             {
-                await ManagerService.UpdateOrderAsync(orderId, new UpdateOrderRequest(
+                var result = await ManagerService.UpdateOrderAsync(orderId, new UpdateOrderRequest(
                     orderForm.Address,
                     orderForm.Notes,
                     orderForm.Latitude,
                     orderForm.Longitude));
-                message = "Order updated.";
-                CancelEdit();
+                if (result.LocationFound)
+                {
+                    message = "Order updated.";
+                    CancelEdit();
+                }
+                else
+                {
+                    errorMessage = "Address not found, please set the location manually";
+                }
             }
             else
             {
-                await ManagerService.CreateOrderAsync(new CreateOrderRequest(
+                var result = await ManagerService.CreateOrderAsync(new CreateOrderRequest(
                     orderForm.Address,
                     orderForm.Notes,
                     orderForm.Latitude,
                     orderForm.Longitude,
                     orderForm.AssignedDriverId));
                 ResetForm();
-                message = "Order created.";
+                if (result.LocationFound)
+                {
+                    message = "Order created.";
+                }
+                else
+                {
+                    errorMessage = "Address not found, please set the location manually";
+                }
             }
 
             await LoadOrdersAsync();

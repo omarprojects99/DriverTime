@@ -161,7 +161,8 @@ public sealed class ManagerRepository(
                         driver.Id == order.AssignedDriverId &&
                         driver.RestaurantId == restaurantId)
                     .Select(driver => driver.Name)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                order.Latitude.HasValue && order.Longitude.HasValue))
             .ToListAsync(cancellationToken);
     }
 

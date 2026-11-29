@@ -34,7 +34,16 @@ namespace DriverTime.Infrastructure.Migrations
                     b.Property<Guid>("DriverId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("EstimatedArrivalAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("EstimatedReturnAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EtaCalculationStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EtaLastCalculatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsEstimateApproximate")

@@ -16,6 +16,16 @@
 
 <h1>Manager dashboard</h1>
 
+@foreach (var alert in alerts)
+{
+    <div class="next-order-alert" role="alert">
+        <span>@alert.Message</span>
+        <button class="button button-secondary" type="button" @onclick="() => DismissAlert(alert.DeliveryId)">
+            Dismiss
+        </button>
+    </div>
+}
+
 <div class="live-connection @(connected ? "connected" : "disconnected")" role="status">
     @if (connected)
     {
@@ -69,6 +79,26 @@
                     {
                         <span class="no-signal-label">No signal for more than 60 seconds</span>
                     }
+                    @if (driver.Status != DriverStatus.Returning &&
+                         driver.EstimatedArrivalAtUtc is DateTimeOffset arrivalUtc)
+                    {
+                        <span>Arrives in about @FormatMinutes(arrivalUtc) min (@FormatBerlinTime(arrivalUtc))</span>
+                    }
+                    @if (driver.EstimatedReturnAtUtc is DateTimeOffset returnUtc)
+                    {
+                        <span>Back in about @FormatMinutes(returnUtc) min (@FormatBerlinTime(returnUtc))</span>
+                    }
+                    @if (driver.EstimatedArrivalAtUtc is not null || driver.EstimatedReturnAtUtc is not null)
+                    {
+                        @if (driver.IsEstimateApproximate)
+                        {
+                            <span class="eta-note">approximate</span>
+                        }
+                        @if (IsEstimateStale(driver))
+                        {
+                            <span class="eta-note">estimate may be outdated</span>
+                        }
+                    }
                     @if (driver.TimestampUtc is DateTimeOffset timestamp)
                     {
                         <span>Last update @FormatAge(timestamp) ago</span>
@@ -85,10 +115,13 @@
 
 @code {
     private const string MapContainerKey = "manager-live-map";
+    private static readonly TimeZoneInfo BerlinTimeZone = FindBerlinTimeZone();
     private readonly CancellationTokenSource lifetime = new();
     private readonly List<ManagerLiveDriverDto> drivers = [];
+    private readonly List<DeliveryEtaAlert> alerts = [];
     private ManagerDashboardSnapshotDto? snapshot;
     private IDisposable? subscription;
+    private IDisposable? alertSubscription;
     private ElementReference mapElement;
     private DateTimeOffset clockNowUtc;
     private bool mapInitialized;
@@ -110,6 +143,7 @@
             snapshot = await DashboardService.GetLiveSnapshotAsync(lifetime.Token);
             drivers.AddRange(snapshot.Drivers);
             subscription = LocationBroadcaster.Subscribe(snapshot.RestaurantId, HandleLocationUpdateAsync);
+            alertSubscription = LocationBroadcaster.SubscribeAlerts(snapshot.RestaurantId, HandleAlertAsync);
             connected = true;
             clockTask = RunClockAsync(lifetime.Token);
             signalTask = RunSignalChecksAsync(lifetime.Token);
@@ -247,7 +281,13 @@
                     latitude,
                     longitude,
                     timestampUtc,
-                    ManagerDashboardService.GetSignalState(timestampUtc, TimeProvider.GetUtcNow()));
+                    ManagerDashboardService.GetSignalState(timestampUtc, TimeProvider.GetUtcNow()),
+                    update.EstimatedArrivalAtUtc ?? (sameDelivery ? existing?.EstimatedArrivalAtUtc : null),
+                    update.EstimatedReturnAtUtc ?? (sameDelivery ? existing?.EstimatedReturnAtUtc : null),
+                    update.EtaUpdatedAtUtc is not null
+                        ? update.IsEstimateApproximate
+                        : sameDelivery && existing?.IsEstimateApproximate == true,
+                    update.EtaUpdatedAtUtc ?? (sameDelivery ? existing?.EtaUpdatedAtUtc : null));
 
                 if (existingIndex >= 0)
                 {
@@ -268,6 +308,27 @@
             StateHasChanged();
         });
     }
+
+    private async Task HandleAlertAsync(DeliveryEtaAlert alert)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            if (alerts.All(item => item.DeliveryId != alert.DeliveryId))
+            {
+                alerts.Add(alert);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void DismissAlert(Guid deliveryId) =>
+        alerts.RemoveAll(alert => alert.DeliveryId == deliveryId);
 
     private async Task HandleConnectionStateChangedAsync(bool isConnected)
     {
@@ -410,6 +471,29 @@
         return seconds == 1 ? "1 second" : $"{seconds} seconds";
     }
 
+    private int FormatMinutes(DateTimeOffset etaUtc) =>
+        Math.Max(0, (int)Math.Ceiling((etaUtc - clockNowUtc).TotalMinutes));
+
+    private string FormatBerlinTime(DateTimeOffset etaUtc) =>
+        TimeZoneInfo.ConvertTime(etaUtc, BerlinTimeZone).ToString("HH:mm");
+
+    private bool IsEstimateStale(ManagerLiveDriverDto driver) =>
+        driver.SignalState == DriverSignalState.NoSignal ||
+        driver.EtaUpdatedAtUtc is not DateTimeOffset updatedAtUtc ||
+        clockNowUtc - updatedAtUtc > TimeSpan.FromMinutes(2);
+
+    private static TimeZoneInfo FindBerlinTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
+        }
+    }
+
     private static string StatusLabel(ManagerLiveDriverDto driver) =>
         driver.SignalState == DriverSignalState.NoSignal
             ? "No signal"
@@ -428,6 +512,7 @@
     {
         disposed = true;
         subscription?.Dispose();
+        alertSubscription?.Dispose();
         lifetime.Cancel();
 
         var activeTasks = new[] { clockTask, signalTask }.OfType<Task>();

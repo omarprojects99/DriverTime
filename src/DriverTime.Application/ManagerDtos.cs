@@ -21,7 +21,8 @@ public sealed record ManagerOrderDto(
     DateTimeOffset? ReadyAtUtc,
     OrderStatus Status,
     Guid? AssignedDriverId,
-    string? AssignedDriverName);
+    string? AssignedDriverName,
+    bool LocationFound = false);
 
 public sealed record RestaurantSettingsDto(
     string Name,
@@ -49,3 +50,5 @@ public sealed record UpdateRestaurantSettingsRequest(
     double Latitude,
     double Longitude,
     int NextOrderPrepMinutes);
+
+public sealed record OrderLocationResult(Guid OrderId, bool LocationFound);

@@ -19,9 +19,21 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IManagerRepository, ManagerRepository>();
         services.AddScoped<IDriverRepository, DriverRepository>();
         services.AddScoped<IManagerDashboardRepository, ManagerDashboardRepository>();
+        services.AddScoped<IDeliveryEtaRepository, DeliveryEtaRepository>();
         services.AddScoped<ILocationPointRetentionRepository, LocationPointRetentionRepository>();
         services.AddScoped<ILocationPointRetentionService, LocationPointRetentionService>();
         services.AddSingleton<ILocationBroadcaster, InMemoryLocationBroadcaster>();
+        services.AddSingleton<OpenRouteServiceRequestGate>();
+        services.AddSingleton<OpenRouteServiceRouteCache>();
+        services.AddHttpClient<OpenRouteServiceClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.openrouteservice.org/");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddTransient<IRouteService>(provider =>
+            provider.GetRequiredService<OpenRouteServiceClient>());
+        services.AddTransient<IGeocodingService>(provider =>
+            provider.GetRequiredService<OpenRouteServiceClient>());
         return services;
     }
 }

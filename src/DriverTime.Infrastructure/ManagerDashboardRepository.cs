@@ -47,7 +47,11 @@ public sealed class ManagerDashboardRepository(AppDbContext dbContext) : IManage
                     order.Longitude,
                     null,
                     null,
-                    null))
+                    null,
+                    delivery.EstimatedArrivalAtUtc,
+                    delivery.EstimatedReturnAtUtc,
+                    delivery.IsEstimateApproximate,
+                    delivery.EtaLastCalculatedAtUtc))
             .ToListAsync(cancellationToken);
         if (openDrivers.Count == 0)
         {

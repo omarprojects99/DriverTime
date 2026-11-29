@@ -67,6 +67,34 @@ public sealed class LiveDashboardTests
     }
 
     [Fact]
+    public async Task AlertBroadcaster_DeliversOnlyToSubscribersOfPublishedRestaurant()
+    {
+        var broadcaster = CreateBroadcaster();
+        var receivedA = new List<DeliveryEtaAlert>();
+        var receivedB = new List<DeliveryEtaAlert>();
+        using var subscriptionA = broadcaster.SubscribeAlerts(
+            RestaurantA,
+            alert =>
+            {
+                receivedA.Add(alert);
+                return Task.CompletedTask;
+            });
+        using var subscriptionB = broadcaster.SubscribeAlerts(
+            RestaurantB,
+            alert =>
+            {
+                receivedB.Add(alert);
+                return Task.CompletedTask;
+            });
+        var alert = new DeliveryEtaAlert(RestaurantA, Guid.NewGuid(), "Start preparing.");
+
+        await broadcaster.PublishAlert(RestaurantA, alert);
+
+        Assert.Equal(alert, Assert.Single(receivedA));
+        Assert.Empty(receivedB);
+    }
+
+    [Fact]
     public async Task Broadcaster_ContinuesAfterSubscriberThrows()
     {
         var broadcaster = CreateBroadcaster();

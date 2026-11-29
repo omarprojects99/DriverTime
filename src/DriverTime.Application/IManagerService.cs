@@ -27,11 +27,11 @@ public interface IManagerService
     Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(
         CancellationToken cancellationToken = default);
 
-    Task<Guid> CreateOrderAsync(
+    Task<OrderLocationResult> CreateOrderAsync(
         CreateOrderRequest request,
         CancellationToken cancellationToken = default);
 
-    Task UpdateOrderAsync(
+    Task<OrderLocationResult> UpdateOrderAsync(
         Guid orderId,
         UpdateOrderRequest request,
         CancellationToken cancellationToken = default);

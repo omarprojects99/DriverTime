@@ -307,7 +307,12 @@ public sealed class ManagerMapRenderingTests
     {
         public Task Publish(Guid restaurantId, DriverLocationUpdateDto update) => Task.CompletedTask;
 
+        public Task PublishAlert(Guid restaurantId, DeliveryEtaAlert alert) => Task.CompletedTask;
+
         public IDisposable Subscribe(Guid restaurantId, Func<DriverLocationUpdateDto, Task> handler) =>
+            EmptySubscription.Instance;
+
+        public IDisposable SubscribeAlerts(Guid restaurantId, Func<DeliveryEtaAlert, Task> handler) =>
             EmptySubscription.Instance;
 
         private sealed class EmptySubscription : IDisposable

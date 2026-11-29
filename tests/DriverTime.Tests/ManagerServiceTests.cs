@@ -120,6 +120,28 @@ public class ManagerServiceTests
         Assert.Equal(8, settings.NextOrderPrepMinutes);
     }
 
+    [Fact]
+    public async Task CreateOrder_WhenGeocodingFails_KeepsOrderWithoutCoordinates()
+    {
+        var repository = CreateRepository();
+        repository.Restaurants.Add(ManagerRestaurantId, new Restaurant
+        {
+            Id = ManagerRestaurantId,
+            Name = "Restaurant",
+            Latitude = 51.5,
+            Longitude = 7.4
+        });
+
+        var result = await CreateService(repository).CreateOrderAsync(
+            new CreateOrderRequest("Unknown address", null, null, null, null));
+
+        var order = Assert.Single(repository.Orders).Order;
+        Assert.Equal(order.Id, result.OrderId);
+        Assert.False(result.LocationFound);
+        Assert.Null(order.Latitude);
+        Assert.Null(order.Longitude);
+    }
+
     [Theory]
     [InlineData(OrderStatus.Preparing)]
     [InlineData(OrderStatus.Ready)]
@@ -169,11 +191,21 @@ public class ManagerServiceTests
     private static FakeManagerRepository CreateRepository() => new();
 
     private static ManagerService CreateService(FakeManagerRepository repository) =>
-        new(CreateCurrentUser(), repository, TimeProvider.System);
+        new(CreateCurrentUser(), repository, TimeProvider.System, new FakeGeocodingService(), new GeocodingSettings("DE"));
 
     private sealed class FakeCurrentUser(CurrentUserInfo user) : ICurrentUser
     {
         public Task<CurrentUserInfo> GetCurrentUserAsync() => Task.FromResult(user);
+    }
+
+    private sealed class FakeGeocodingService : IGeocodingService
+    {
+        public Task<GeoCoordinate?> GeocodeAsync(
+            string address,
+            string countryCode,
+            GeoCoordinate? focus,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<GeoCoordinate?>(null);
     }
 
     private sealed class FakeManagerRepository : IManagerRepository

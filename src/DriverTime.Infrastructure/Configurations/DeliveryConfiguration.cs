@@ -11,6 +11,10 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
         builder.HasKey(delivery => delivery.Id);
         builder.Property(delivery => delivery.DriverId).IsRequired();
         builder.Property(delivery => delivery.StartedAtUtc).IsRequired();
+        builder.Property(delivery => delivery.EstimatedArrivalAtUtc);
+        builder.Property(delivery => delivery.EstimatedReturnAtUtc);
+        builder.Property(delivery => delivery.EtaLastCalculatedAtUtc);
+        builder.Property(delivery => delivery.EtaCalculationStartedAtUtc);
         builder.Property(delivery => delivery.IsEstimateApproximate).IsRequired();
         builder.Property(delivery => delivery.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.HasOne<Driver>()

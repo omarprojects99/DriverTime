@@ -35,7 +35,11 @@ public sealed class ManagerDashboardService(
                 driver.Latitude,
                 driver.Longitude,
                 driver.TimestampUtc,
-                GetSignalState(driver.TimestampUtc, nowUtc)))
+                GetSignalState(driver.TimestampUtc, nowUtc),
+                driver.EstimatedArrivalAtUtc,
+                driver.EstimatedReturnAtUtc,
+                driver.IsEstimateApproximate,
+                driver.EtaUpdatedAtUtc))
             .ToArray();
 
         return new ManagerDashboardSnapshotDto(restaurantId, snapshot.Restaurant, drivers);

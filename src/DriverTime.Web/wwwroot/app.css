@@ -275,6 +275,24 @@ td {
     outline: 3px solid #8cc9e2;
 }
 
+.next-order-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-block: 0.75rem;
+    padding: 1rem;
+    border: 1px solid #d6a52a;
+    border-radius: 0.75rem;
+    background: #fff5cc;
+    color: #543c00;
+}
+
+.eta-note {
+    color: #59636a;
+    font-weight: 700;
+}
+
 .live-driver-heading {
     display: flex;
     width: 100%;
