@@ -1,0 +1,23 @@
+<div class="empty-state">
+    <span class="empty-state-icon"><Icon Name="@IconName" Size="22" /></span>
+    <strong>@Title</strong>
+    <span>@Description</span>
+    @if (Action is not null)
+    {
+        <div class="empty-state-action">@Action</div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string IconName { get; set; } = "orders";
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? Action { get; set; }
+}

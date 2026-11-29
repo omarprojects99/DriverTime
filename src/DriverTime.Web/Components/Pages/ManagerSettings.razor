@@ -1,46 +1,74 @@
 @page "/manager/settings"
-@rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
 @using System.ComponentModel.DataAnnotations
 @inject IManagerService ManagerService
 
 <PageTitle>Restaurant settings</PageTitle>
 
-<h1>Restaurant settings</h1>
+<PageHeader Title="Restaurant settings" Subtitle="Configure your location and delivery preparation timing" />
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
-    <p role="status">@message</p>
+    <ToastMessage><Icon Name="check" /> @message</ToastMessage>
 }
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <p class="form-error" role="alert">@errorMessage</p>
+    <ToastMessage Tone="error" Role="alert" Live="assertive">@errorMessage</ToastMessage>
 }
 
-<section class="message-card">
-    <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="restaurant-settings">
+<EditForm Model="form" OnValidSubmit="SaveAsync" FormName="restaurant-settings">
+    <div class="settings-grid">
+        <Card CssClass="message-card settings-card">
+            <div class="settings-card-icon"><Icon Name="store" Size="21" /></div>
+            <h2>Restaurant information</h2>
+            <p class="muted-copy">This name is shown to your delivery team.</p>
         <DataAnnotationsValidator />
         <ValidationSummary />
 
-        <label for="restaurant-name">Restaurant name</label>
-        <InputText id="restaurant-name" @bind-Value="form.Name" />
-        <ValidationMessage For="() => form.Name" />
+            <label for="restaurant-name">Restaurant name</label>
+            <InputText id="restaurant-name" @bind-Value="form.Name" />
+            <ValidationMessage For="() => form.Name" />
+        </Card>
 
-        <label for="restaurant-latitude">Latitude</label>
-        <InputNumber id="restaurant-latitude" @bind-Value="form.Latitude" />
-        <ValidationMessage For="() => form.Latitude" />
+        <Card CssClass="message-card settings-card">
+            <div class="settings-card-icon"><Icon Name="pin" Size="21" /></div>
+            <h2>Restaurant location</h2>
+            <p class="muted-copy">Used as the origin and return destination for route estimates.</p>
+            <div class="form-grid">
+                <div>
+                    <label for="restaurant-latitude">Latitude</label>
+                    <InputNumber id="restaurant-latitude" @bind-Value="form.Latitude" />
+                    <ValidationMessage For="() => form.Latitude" />
+                </div>
+                <div>
+                    <label for="restaurant-longitude">Longitude</label>
+                    <InputNumber id="restaurant-longitude" @bind-Value="form.Longitude" />
+                    <ValidationMessage For="() => form.Longitude" />
+                </div>
+            </div>
+        </Card>
 
-        <label for="restaurant-longitude">Longitude</label>
-        <InputNumber id="restaurant-longitude" @bind-Value="form.Longitude" />
-        <ValidationMessage For="() => form.Longitude" />
+        <Card CssClass="message-card settings-card prep-card">
+            <div class="settings-card-icon"><Icon Name="clock" Size="21" /></div>
+            <h2>Next-order preparation time</h2>
+            <p class="muted-copy">Alerts start this many minutes before the driver is back.</p>
+            <div class="prep-input-row">
+                <InputNumber id="prep-minutes-slider" type="range" min="1" max="60" aria-label="Preparation time slider"
+                             @bind-Value="form.NextOrderPrepMinutes" />
+                <div class="prep-number-field">
+                    <label for="prep-minutes">Minutes</label>
+                    <InputNumber id="prep-minutes" min="1" max="60" @bind-Value="form.NextOrderPrepMinutes" />
+                </div>
+            </div>
+            <ValidationMessage For="() => form.NextOrderPrepMinutes" />
+        </Card>
+    </div>
 
-        <label for="prep-minutes">Next-order prep minutes (1–60)</label>
-        <InputNumber id="prep-minutes" @bind-Value="form.NextOrderPrepMinutes" />
-        <ValidationMessage For="() => form.NextOrderPrepMinutes" />
-
-        <button class="button button-primary" type="submit">Save settings</button>
-    </EditForm>
-</section>
+    <div class="sticky-save-bar">
+        <span>Changes apply to new delivery estimates.</span>
+        <button class="button button-primary" type="submit"><Icon Name="check" /> Save settings</button>
+    </div>
+</EditForm>
 
 @code {
     private readonly SettingsForm form = new();

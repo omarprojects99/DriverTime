@@ -1,0 +1,19 @@
+<div class="next-order-alert" role="alert" aria-live="polite">
+    <span class="alert-icon"><Icon Name="@IconName" /></span>
+    <span class="alert-message">@Message</span>
+    @if (OnDismiss.HasDelegate)
+    {
+        <Button Variant="secondary" OnClick="OnDismiss">Dismiss</Button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = string.Empty;
+
+    [Parameter]
+    public string IconName { get; set; } = "clock";
+
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+}

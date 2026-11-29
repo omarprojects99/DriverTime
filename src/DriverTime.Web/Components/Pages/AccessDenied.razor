@@ -1,11 +1,19 @@
 @page "/Account/AccessDenied"
-@rendermode InteractiveServer
 @attribute [Authorize]
 
 <PageTitle>Access denied</PageTitle>
 
-<section class="message-card">
+<main class="status-page">
+    <div class="status-illustration" aria-hidden="true">
+        <svg viewBox="0 0 160 140" fill="none">
+            <path d="M25 112h110M43 112V54l37-25 37 25v58" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M63 112V79h34v33M57 62h.01M103 62h.01" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            <circle cx="119" cy="40" r="20" fill="var(--color-danger-soft)" stroke="var(--color-danger)" stroke-width="3" />
+            <path d="M112 33l14 14m0-14-14 14" stroke="var(--color-danger)" stroke-width="3" stroke-linecap="round" />
+        </svg>
+    </div>
+    <span class="eyebrow">ACCESS RESTRICTED</span>
     <h1>Access denied</h1>
     <p>Your account doesn't have permission to view this page.</p>
-    <a class="button-link" href="/">Go to home</a>
-</section>
+    <a class="button button-primary" href="/"><Icon Name="home" /> Back home</a>
+</main>

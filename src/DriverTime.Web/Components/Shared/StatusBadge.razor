@@ -1,0 +1,20 @@
+<span class="status-badge @ToneClass">
+    @if (ShowDot)
+    {
+        <span class="status-dot" aria-hidden="true"></span>
+    }
+    @ChildContent
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Tone { get; set; } = "neutral";
+
+    [Parameter]
+    public bool ShowDot { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    private string ToneClass => $"status-{Tone}";
+}

@@ -1,53 +1,161 @@
 @inherits LayoutComponentBase
 @using DriverTime.Web
+@using Microsoft.JSInterop
 @inject DriverLocationInterop LocationInterop
+@inject Microsoft.JSInterop.IJSRuntime JS
+@inject NavigationManager Navigation
 
-<div class="app-shell">
-    <header class="top-bar">
-        <a class="brand" href="/">DriverTime</a>
-        <AuthorizeView>
-            <Authorized Context="auth">
-                <div class="account-actions">
-                    <span class="account-email">@auth.User.Identity?.Name</span>
-                    <form @ref="logoutForm" action="/Account/Logout/Submit" method="post"
-                          @onsubmit="LogoutAsync" @onsubmit:preventDefault="true">
-                        <AntiforgeryToken />
-                        <button class="button button-secondary" type="submit">Logout</button>
-                    </form>
-                </div>
-
+<div class="app-shell" data-ui-ready="@(themeInitialized ? "true" : "false")">
+    <header class="mobile-topbar">
+        <a class="brand" href="/" aria-label="DriverTime home">
+            <img src="/images/drivertime-mark.svg" alt="" />
+            <span>DriverTime</span>
+        </a>
+        <select class="mobile-theme-select" aria-label="Appearance" value="@theme" @onchange="SetThemeAsync">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+        </select>
+        <AuthorizeView Roles="@AppRoles.Manager">
+            <Authorized>
+                <button class="icon-button mobile-menu-toggle" type="button" aria-label="Open menu"
+                        aria-expanded="@menuOpen" @onclick="ToggleMenu">
+                    <Icon Name="menu" Size="22" />
+                </button>
             </Authorized>
-            <NotAuthorized>
-                <a class="button button-primary" href="/Account/Login">Login</a>
-            </NotAuthorized>
         </AuthorizeView>
     </header>
 
-    <AuthorizeView Roles="@AppRoles.Manager">
-        <Authorized>
-            <nav class="role-menu" aria-label="Manager navigation">
-                <NavLink href="/manager" Match="NavLinkMatch.All">Dashboard</NavLink>
-                <NavLink href="/manager/drivers">Drivers</NavLink>
-                <NavLink href="/manager/orders">Orders</NavLink>
-                <NavLink href="/manager/settings">Settings</NavLink>
-            </nav>
-        </Authorized>
-    </AuthorizeView>
-    <AuthorizeView Roles="@AppRoles.Driver">
-        <Authorized>
-            <nav class="role-menu" aria-label="Driver navigation">
-                <NavLink href="/driver" Match="NavLinkMatch.All">My deliveries</NavLink>
-            </nav>
-        </Authorized>
-    </AuthorizeView>
+    @if (menuOpen)
+    {
+        <button class="sidebar-scrim" type="button" aria-label="Close menu" @onclick="CloseMenu"></button>
+    }
 
-    <main class="main-content">
+    <aside class="app-sidebar @(menuOpen ? "sidebar-open" : string.Empty)" aria-label="Application navigation">
+        <a class="brand sidebar-brand" href="/" aria-label="DriverTime home">
+            <img src="/images/drivertime-mark.svg" alt="" />
+            <span>DriverTime</span>
+        </a>
+
+        <AuthorizeView Roles="@AppRoles.Manager">
+            <Authorized Context="managerAuth">
+                @if (!IsDriverPage || !managerAuth.User.IsInRole(AppRoles.Driver))
+                {
+                    <div class="nav-caption">WORKSPACE</div>
+                    <nav class="role-menu manager-nav" aria-label="Manager navigation">
+                        <NavLink href="/manager" Match="NavLinkMatch.All" @onclick="CloseMenu">
+                            <Icon Name="dashboard" /><span>Overview</span>
+                        </NavLink>
+                        <NavLink href="/manager/drivers" @onclick="CloseMenu">
+                            <Icon Name="drivers" /><span>Drivers</span>
+                        </NavLink>
+                        <NavLink href="/manager/orders" @onclick="CloseMenu">
+                            <Icon Name="orders" /><span>Orders</span>
+                        </NavLink>
+                        <NavLink href="/manager/settings" @onclick="CloseMenu">
+                            <Icon Name="settings" /><span>Settings</span>
+                        </NavLink>
+                    </nav>
+                }
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView Roles="@AppRoles.Driver">
+            <Authorized>
+                @if (IsDriverPage)
+                {
+                    <div class="nav-caption">DRIVER</div>
+                    <nav class="role-menu driver-nav" aria-label="Driver navigation">
+                        <NavLink href="/driver" Match="NavLinkMatch.All">
+                            <Icon Name="orders" /><span>My deliveries</span>
+                        </NavLink>
+                    </nav>
+                }
+            </Authorized>
+        </AuthorizeView>
+
+        <div class="sidebar-footer">
+            <AuthorizeView>
+                <Authorized Context="auth">
+                    <div class="user-summary">
+                        <span class="user-avatar" aria-hidden="true">@UserInitial(auth.User.Identity?.Name)</span>
+                        <span class="user-meta">
+                            <strong>@auth.User.Identity?.Name</strong>
+                            <span>@(auth.User.IsInRole(AppRoles.Manager) ? "Manager" : "Driver")</span>
+                        </span>
+                    </div>
+                    <label class="theme-control">
+                        <span>Appearance</span>
+                        <select aria-label="Appearance" value="@theme" @onchange="SetThemeAsync">
+                            <option value="system">System</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
+                    </label>
+                    <form @ref="logoutForm" action="/Account/Logout/Submit" method="post"
+                          @onsubmit="LogoutAsync" @onsubmit:preventDefault="true">
+                        <AntiforgeryToken />
+                        <button class="sidebar-logout" type="submit">
+                            <Icon Name="close" Size="18" /><span>Log out</span>
+                        </button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="button button-primary sidebar-login" href="/Account/Login">Log in</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </aside>
+
+    <main class="main-content" @onclick="CloseMenu">
         @Body
     </main>
 </div>
 
 @code {
     private ElementReference logoutForm;
+    private string theme = "system";
+    private bool menuOpen;
+    private bool themeInitialized;
+
+    private bool IsDriverPage =>
+        Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("driver", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            theme = await JS.InvokeAsync<string>("driverTimeTheme.get");
+        }
+        catch (Microsoft.JSInterop.JSDisconnectedException)
+        {
+        }
+
+        themeInitialized = true;
+        await InvokeAsync(StateHasChanged);
+    }
 
     private Task LogoutAsync() => LocationInterop.StopAndSubmitAsync(logoutForm);
+
+    private async Task SetThemeAsync(ChangeEventArgs args)
+    {
+        theme = args.Value?.ToString() switch
+        {
+            "light" => "light",
+            "dark" => "dark",
+            _ => "system"
+        };
+        await JS.InvokeVoidAsync("driverTimeTheme.set", theme);
+    }
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+
+    private void CloseMenu() => menuOpen = false;
+
+    private static string UserInitial(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "U" : name.Trim()[0].ToString().ToUpperInvariant();
 }

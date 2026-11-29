@@ -1,0 +1,62 @@
+@if (IsOpen)
+{
+    <div class="dialog-backdrop" @onclick="OnCancel">
+        <section class="confirm-dialog" role="alertdialog" aria-modal="true"
+                 aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message"
+                 tabindex="-1" @ref="dialogElement"
+                 @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
+            <h2 id="confirm-dialog-title">@Title</h2>
+            <p id="confirm-dialog-message">@Message</p>
+            <div class="dialog-actions">
+                <Button Variant="secondary" OnClick="OnCancel">Cancel</Button>
+                <Button Variant="danger" OnClick="OnConfirm">@ConfirmLabel</Button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private ElementReference dialogElement;
+    private bool focused;
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = string.Empty;
+
+    [Parameter]
+    public string ConfirmLabel { get; set; } = "Confirm";
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsOpen)
+        {
+            focused = false;
+            return;
+        }
+
+        if (!focused)
+        {
+            await dialogElement.FocusAsync();
+            focused = true;
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await OnCancel.InvokeAsync();
+        }
+    }
+}

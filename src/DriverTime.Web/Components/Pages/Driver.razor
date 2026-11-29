@@ -1,5 +1,4 @@
 @page "/driver"
-@rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Driver)]
 @implements IAsyncDisposable
 @using DriverTime.Domain
@@ -10,63 +9,97 @@
 
 <PageTitle>Driver</PageTitle>
 
-<h1>My deliveries</h1>
+<div class="driver-page">
+    <PageHeader Title="My deliveries" Subtitle="Your route, status and assigned orders" />
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
-    <p role="status">@message</p>
+    <ToastMessage>@message</ToastMessage>
 }
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <p class="form-error" role="alert">@errorMessage</p>
+    <ToastMessage Tone="error" Role="alert" Live="assertive">@errorMessage</ToastMessage>
 }
 
 @if (dashboard?.CurrentDelivery is { } currentDelivery)
 {
     @if (locationSharing)
     {
-        <p class="location-banner" role="status">Location sharing is ON</p>
+        <p class="location-banner" role="status" aria-live="polite">
+            <span class="live-indicator"></span>
+            <span><strong>Location sharing is ON</strong><small>Your position is shared during this delivery.</small></span>
+        </p>
     }
     @if (!string.IsNullOrWhiteSpace(locationMessage))
     {
-        <p class="location-message" role="status">@locationMessage</p>
+        <p class="location-message" role="status"><Icon Name="pin" Size="18" /> @locationMessage</p>
     }
 
     <section class="driver-delivery-card">
-        <h2>Current delivery</h2>
-        <p><strong>Address:</strong> @currentDelivery.Address</p>
+        <div class="driver-status-header">
+            <div>
+                <span class="eyebrow">CURRENT DELIVERY</span>
+                <h2>@(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning to restaurant")</h2>
+            </div>
+            <StatusBadge Tone="@(currentDelivery.Status == DeliveryStatus.Active ? "live" : "info")" ShowDot="true">
+                @(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning")
+            </StatusBadge>
+        </div>
+        <div class="driver-address-block">
+            <span class="address-pin"><Icon Name="pin" Size="20" /></span>
+            <div>
+                <span class="eyebrow">DELIVERY ADDRESS</span>
+                <strong>@currentDelivery.Address</strong>
+                <a class="maps-link" href="@MapsUrl(currentDelivery.Address)" target="_blank" rel="noopener noreferrer">
+                    Open in Maps <span aria-hidden="true">↗</span>
+                </a>
+            </div>
+        </div>
         @if (!string.IsNullOrWhiteSpace(currentDelivery.Notes))
         {
-            <p><strong>Notes:</strong> @currentDelivery.Notes</p>
+            <div class="driver-notes"><strong>Order notes</strong><p>@currentDelivery.Notes</p></div>
         }
-        <p>Status: @(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning to restaurant")</p>
         @if (currentDelivery.Status == DeliveryStatus.Active)
         {
-            <button class="button button-primary driver-action" type="button" @onclick="MarkDeliveredAsync">
+            <div class="driver-action-bar">
+                <Button Variant="primary" CssClass="driver-action" OnClick="MarkDeliveredAsync">
                 Delivered
-            </button>
-            <button class="button button-secondary driver-action" type="button" @onclick="CancelDeliveryAsync">
+                </Button>
+                <button class="button button-ghost driver-cancel-action" type="button" @onclick="CancelDeliveryAsync">
                 Cancel delivery
-            </button>
+                </button>
+            </div>
         }
         else
         {
-            <button class="button button-primary driver-action" type="button" @onclick="MarkReturnedAsync">
-                Back at restaurant
-            </button>
+            <div class="driver-action-bar">
+                <Button Variant="primary" CssClass="driver-action" OnClick="MarkReturnedAsync">
+                    Back at restaurant
+                </Button>
+            </div>
         }
     </section>
 }
 
-<section class="driver-delivery-card">
-    <h2>Assigned orders</h2>
+<section class="driver-delivery-card assigned-orders-card">
+    <div class="section-heading">
+        <div>
+            <h2>Assigned orders</h2>
+            <p>Ready when you are</p>
+        </div>
+        @if (dashboard is not null)
+        {
+            <span class="section-count">@dashboard.AssignedOrders.Count</span>
+        }
+    </div>
     @if (dashboard is null)
     {
-        <p>Loading assigned orders...</p>
+        <Skeleton Label="Loading assigned orders" />
     }
     else if (dashboard.AssignedOrders.Count == 0)
     {
-        <p>No assigned orders are waiting.</p>
+        <EmptyState IconName="orders" Title="You're all caught up"
+                    Description="No assigned orders are waiting." />
     }
     else
     {
@@ -76,14 +109,17 @@
                 <h3>@order.Address</h3>
                 @if (!string.IsNullOrWhiteSpace(order.Notes))
                 {
-                    <p><strong>Notes:</strong> @order.Notes</p>
+                    <div class="driver-notes"><strong>Order notes</strong><p>@order.Notes</p></div>
                 }
-                <p>Status: @order.Status</p>
-                <button class="button button-primary driver-action" type="button"
-                        disabled="@(dashboard.CurrentDelivery is not null)"
-                        @onclick="() => StartDeliveryAsync(order.Id)">
+                <StatusBadge Tone="neutral">@order.Status</StatusBadge>
+                <a class="maps-link" href="@MapsUrl(order.Address)" target="_blank" rel="noopener noreferrer">
+                    Open in Maps <span aria-hidden="true">↗</span>
+                </a>
+                <Button Variant="primary" CssClass="driver-action"
+                        Disabled="@(dashboard.CurrentDelivery is not null)"
+                        OnClick="() => StartDeliveryAsync(order.Id)">
                     Start delivery
-                </button>
+                </Button>
                 @if (dashboard.CurrentDelivery is not null)
                 {
                     <p>Finish the current delivery before starting another.</p>
@@ -92,6 +128,7 @@
         }
     }
 </section>
+</div>
 
 @code {
     private DriverDashboardDto? dashboard;
@@ -190,6 +227,9 @@
 
     private async Task RefreshDashboardAsync() =>
         dashboard = await DriverService.GetDashboardAsync();
+
+    private static string MapsUrl(string address) =>
+        $"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(address)}";
 
     private async Task StartLocationSharingAsync()
     {

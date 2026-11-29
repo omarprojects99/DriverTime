@@ -55,13 +55,43 @@ function createPopupContent(driver) {
     return content;
 }
 
-function driverIcon(signalState) {
-    const color = signalState === 1 ? "#77818a" : "#087eae";
+function driverIcon(driver) {
+    const noSignal = driver.signalState === 1;
+    const returning = driver.status === 2;
+    const tone = noSignal ? "no-signal" : returning ? "returning" : "live";
+    const initials = String(driver.driverName || "?")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part.charAt(0))
+        .join("")
+        .toUpperCase();
+    const label = document.createElement("span");
+    label.className = "driver-marker-label";
+    label.textContent = initials;
     return L.divIcon({
-        className: "driver-map-icon",
-        html: `<span style="background-color:${color}"></span>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        className: `driver-map-icon driver-map-icon-${tone}`,
+        html: label,
+        iconSize: [42, 42],
+        iconAnchor: [21, 21]
+    });
+}
+
+function restaurantIcon() {
+    return L.divIcon({
+        className: "restaurant-map-icon",
+        html: '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2-7H5l-2 7Zm2 0v11h14V10M9 21v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg></span>',
+        iconSize: [42, 42],
+        iconAnchor: [21, 21]
+    });
+}
+
+function destinationIcon() {
+    return L.divIcon({
+        className: "destination-map-icon",
+        html: '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg></span>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 25]
     });
 }
 
@@ -80,7 +110,7 @@ export function initializeMap(element, latitude, longitude, receiver) {
     });
     tileLayer.addTo(map);
 
-    restaurantMarker = L.marker([latitude, longitude])
+    restaurantMarker = L.marker([latitude, longitude], { icon: restaurantIcon() })
         .bindPopup("Restaurant")
         .addTo(map);
     map.setView([latitude, longitude], 14);
@@ -111,11 +141,11 @@ export function updateDriver(driver) {
     } else {
         const position = [driver.latitude, driver.longitude];
         if (!marker) {
-            marker = L.marker(position, { icon: driverIcon(driver.signalState) }).addTo(map);
+            marker = L.marker(position, { icon: driverIcon(driver) }).addTo(map);
             driverMarkers.set(driver.driverId, marker);
         } else {
             marker.setLatLng(position);
-            marker.setIcon(driverIcon(driver.signalState));
+            marker.setIcon(driverIcon(driver));
         }
 
         marker.bindPopup(createPopupContent(driver));
@@ -126,9 +156,9 @@ export function updateDriver(driver) {
     let destinationMarker = destinationMarkers.get(driver.driverId);
     if (hasDestination) {
         if (!destinationMarker) {
-            destinationMarker = L.circleMarker(
+            destinationMarker = L.marker(
                 [driver.orderLatitude, driver.orderLongitude],
-                { radius: 7, color: "#b45309", fillColor: "#f59e0b", fillOpacity: 0.9 });
+                { icon: destinationIcon() });
             destinationMarkers.set(driver.driverId, destinationMarker);
         }
 

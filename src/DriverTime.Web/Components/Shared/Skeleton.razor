@@ -1,0 +1,9 @@
+<div class="skeleton-loader" role="status" aria-label="@Label">
+    <span class="skeleton-line"></span>
+    <span class="skeleton-line skeleton-line-short"></span>
+</div>
+
+@code {
+    [Parameter]
+    public string Label { get; set; } = "Loading";
+}

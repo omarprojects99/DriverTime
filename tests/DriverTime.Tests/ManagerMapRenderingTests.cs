@@ -70,13 +70,13 @@ public sealed class ManagerMapRenderingTests
         await page.ReloadAsync();
         await AssertMapReadyAsync(page, consoleMessages);
         Assert.Contains("Waiting for the first GPS point", await page.Locator(".live-driver-card").InnerTextAsync());
-        Assert.Equal(1, await page.Locator(".leaflet-marker-icon").CountAsync());
+        Assert.Equal(2, await page.Locator(".leaflet-marker-icon").CountAsync());
 
         host.Dashboard.SetSnapshot(CreateSnapshot([CreateDriver(hasLocation: true)]));
         await page.ReloadAsync();
         await AssertMapReadyAsync(page, consoleMessages);
         Assert.Equal(1, await page.Locator(".driver-map-icon").CountAsync());
-        Assert.Equal(2, await page.Locator(".leaflet-marker-icon").CountAsync());
+        Assert.Equal(3, await page.Locator(".leaflet-marker-icon").CountAsync());
 
         await page.EvaluateAsync(
             "() => document.getElementById('components-reconnect-modal').classList.add('components-reconnect-show')");
@@ -95,7 +95,111 @@ public sealed class ManagerMapRenderingTests
         Assert.Contains("Refreshed Restaurant", await page.Locator(".restaurant-map-label").InnerTextAsync());
         Assert.Contains("Refreshed Driver", await page.Locator(".live-driver-card").InnerTextAsync());
         Assert.Equal(1, await page.Locator(".driver-map-icon").CountAsync());
-        Assert.Equal(2, await page.Locator(".leaflet-marker-icon").CountAsync());
+        Assert.Equal(3, await page.Locator(".leaflet-marker-icon").CountAsync());
+    }
+
+    [Fact]
+    public async Task AuthenticatedPagesRenderAtResponsiveSizesAndThemes()
+    {
+        await using var host = await TestManagerHost.StartAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Channel = "chrome",
+            Headless = true
+        });
+        var page = await browser.NewPageAsync();
+        var consoleErrors = new List<string>();
+        page.Console += (_, message) =>
+        {
+            if (message.Type == "error")
+            {
+                consoleErrors.Add(message.Text);
+            }
+        };
+        page.PageError += (_, error) => consoleErrors.Add(error);
+
+        var screenshotsDirectory = Path.Combine(Path.GetTempPath(), "DriverTime-ui-review");
+        Directory.CreateDirectory(screenshotsDirectory);
+        var routes = new[]
+        {
+            ("manager", "/manager"),
+            ("drivers", "/manager/drivers"),
+            ("orders", "/manager/orders"),
+            ("settings", "/manager/settings"),
+            ("driver", "/driver")
+        };
+
+        foreach (var (pageName, route) in routes)
+        {
+            foreach (var width in new[] { 390, 1280 })
+            {
+                foreach (var theme in new[] { "light", "dark" })
+                {
+                    await page.SetViewportSizeAsync(width, 900);
+                    await page.GotoAsync($"{host.Address}{route}", new PageGotoOptions
+                    {
+                        WaitUntil = WaitUntilState.DOMContentLoaded
+                    });
+                    await page.Locator(".app-shell[data-ui-ready='true']").WaitForAsync(
+                        new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+                    var themeSelector = width <= 900
+                        ? page.Locator(".mobile-theme-select")
+                        : page.Locator(".theme-control select");
+                    await themeSelector.SelectOptionAsync(theme);
+                    var appliedTheme = await page.EvaluateAsync<string?>(
+                        "() => document.documentElement.getAttribute('data-theme')");
+                    Assert.Equal(theme, appliedTheme);
+                    await page.Locator("main").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+
+                    if (pageName == "manager")
+                    {
+                        await AssertMapReadyAsync(page, consoleErrors);
+                    }
+
+                    await page.ScreenshotAsync(new PageScreenshotOptions
+                    {
+                        Path = Path.Combine(screenshotsDirectory, $"{pageName}-{width}-{theme}.png"),
+                        FullPage = true
+                    });
+
+                    foreach (var responsiveWidth in new[] { 360, 768, 1024, 1440 })
+                    {
+                        await page.SetViewportSizeAsync(responsiveWidth, 900);
+                        var hasHorizontalOverflow = await page.EvaluateAsync<bool>(
+                            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth");
+                        Assert.False(
+                            hasHorizontalOverflow,
+                            $"{pageName} has horizontal overflow at {responsiveWidth}px in {theme} theme.");
+                    }
+                }
+            }
+        }
+
+        await page.SetViewportSizeAsync(390, 900);
+        await page.GotoAsync($"{host.Address}/manager/orders", new PageGotoOptions
+        {
+            WaitUntil = WaitUntilState.DOMContentLoaded
+        });
+        await page.Locator(".mobile-theme-select").SelectOptionAsync("light");
+        var addressInput = page.Locator("#order-address");
+        await addressInput.FillAsync("Sample");
+        var suggestion = page.Locator("#address-suggestions .address-suggestion");
+        await suggestion.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await addressInput.PressAsync("ArrowDown");
+        await addressInput.PressAsync("Enter");
+        Assert.Equal("12 Sample Street, Dortmund", await addressInput.InputValueAsync());
+        Assert.Contains("Location found", await page.Locator("#order-form").InnerTextAsync());
+
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel order" }).ClickAsync();
+        var confirmation = page.Locator("[role='alertdialog']");
+        await confirmation.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        Assert.True(await confirmation.EvaluateAsync<bool>("element => document.activeElement === element"));
+        await confirmation.PressAsync("Escape");
+        await confirmation.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
+
+        Assert.Empty(consoleErrors);
+        Console.WriteLine($"UI screenshots saved to: {screenshotsDirectory}");
     }
 
     private static async Task AssertMapReadyAsync(IPage page, IReadOnlyCollection<string> consoleMessages)
@@ -189,6 +293,8 @@ public sealed class ManagerMapRenderingTests
             builder.Services.AddSingleton<FakeManagerDashboardService>();
             builder.Services.AddSingleton<IManagerDashboardService>(
                 services => services.GetRequiredService<FakeManagerDashboardService>());
+            builder.Services.AddSingleton<IManagerService, FakeManagerService>();
+            builder.Services.AddSingleton<IDriverService, FakeDriverService>();
             builder.Services.AddSingleton<ILocationBroadcaster, EmptyLocationBroadcaster>();
 
             var app = builder.Build();
@@ -322,6 +428,109 @@ public sealed class ManagerMapRenderingTests
         }
     }
 
+    private sealed class FakeManagerService : IManagerService
+        {
+            private static readonly Guid DriverId = Guid.Parse("da205058-7a1a-43bc-a9a8-cce8f19a87ec");
+            private static readonly Guid OrderId = Guid.Parse("4ceab738-aebf-458f-8b48-7e78f160fa4b");
+
+            public Task<IReadOnlyList<ManagerDriverDto>> GetDriversAsync(CancellationToken cancellationToken = default) =>
+                Task.FromResult<IReadOnlyList<ManagerDriverDto>>(
+                    [new ManagerDriverDto(DriverId, "Avery Driver", "avery@example.invalid", DriverStatus.AtRestaurant, true)]);
+
+            public Task<ManagerDriverDto> CreateDriverAsync(
+                CreateDriverRequest request,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult(new ManagerDriverDto(DriverId, request.Name, request.Email, DriverStatus.AtRestaurant, true));
+
+            public Task UpdateDriverNameAsync(Guid driverId, string name, CancellationToken cancellationToken = default) =>
+                Task.CompletedTask;
+
+            public Task SetDriverActiveAsync(Guid driverId, bool isActive, CancellationToken cancellationToken = default) =>
+                Task.CompletedTask;
+
+            public Task<IReadOnlyList<ManagerOrderDto>> GetTodayOrdersAsync(
+                OrderStatus? status = null,
+                CancellationToken cancellationToken = default)
+            {
+                IReadOnlyList<ManagerOrderDto> orders =
+                [
+                    new ManagerOrderDto(
+                        OrderId,
+                        "12 Sample Street, Dortmund",
+                        51.5200,
+                        7.4700,
+                        "Ring the bell",
+                        DateTimeOffset.UtcNow,
+                        null,
+                        OrderStatus.New,
+                        DriverId,
+                        "Avery Driver",
+                        true)
+                ];
+                return Task.FromResult<IReadOnlyList<ManagerOrderDto>>(
+                    status is null ? orders : orders.Where(order => order.Status == status).ToArray());
+            }
+
+            public Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(CancellationToken cancellationToken = default) =>
+                Task.FromResult<IReadOnlyList<ActiveDriverOption>>([new ActiveDriverOption(DriverId, "Avery Driver")]);
+
+            public Task<AddressSuggestionsResult> GetAddressSuggestionsAsync(
+                string address,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult(new AddressSuggestionsResult(
+                    [new AddressSuggestion("12 Sample Street, Dortmund", 51.5200, 7.4700)],
+                    null));
+
+            public Task<OrderLocationResult> CreateOrderAsync(
+                CreateOrderRequest request,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult(new OrderLocationResult(OrderId, true));
+
+            public Task<OrderLocationResult> UpdateOrderAsync(
+                Guid orderId,
+                UpdateOrderRequest request,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult(new OrderLocationResult(orderId, true));
+
+            public Task AssignOrderDriverAsync(
+                Guid orderId,
+                Guid? driverId,
+                CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task CancelOrderAsync(Guid orderId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task<RestaurantSettingsDto> GetRestaurantSettingsAsync(CancellationToken cancellationToken = default) =>
+                Task.FromResult(new RestaurantSettingsDto("Sample Restaurant", 51.5136, 7.4653, 8));
+
+            public Task UpdateRestaurantSettingsAsync(
+                UpdateRestaurantSettingsRequest request,
+                CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeDriverService : IDriverService
+        {
+            private static readonly Guid OrderId = Guid.Parse("4ceab738-aebf-458f-8b48-7e78f160fa4b");
+
+            public Task<DriverDashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default) =>
+                Task.FromResult(new DriverDashboardDto(
+                    [new DriverOrderDto(OrderId, "12 Sample Street, Dortmund", "Ring the bell", OrderStatus.New)],
+                    null));
+
+            public Task StartDeliveryAsync(Guid orderId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task MarkDeliveredAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task MarkReturnedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task CancelDeliveryAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+            public Task RecordLocationAsync(
+                double latitude,
+                double longitude,
+                DateTimeOffset timestampUtc,
+                CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
     private sealed class TestManagerAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
@@ -336,7 +545,8 @@ public sealed class ManagerMapRenderingTests
             [
                 new Claim(ClaimTypes.NameIdentifier, "manager-map-test"),
                 new Claim(ClaimTypes.Name, "manager-map-test@example.invalid"),
-                new Claim(ClaimTypes.Role, AppRoles.Manager)
+                new Claim(ClaimTypes.Role, AppRoles.Manager),
+                new Claim(ClaimTypes.Role, AppRoles.Driver)
             ],
             Scheme.Name);
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);

@@ -1,0 +1,14 @@
+<section class="@CssClass" aria-label="@AriaLabel">
+    @ChildContent
+</section>
+
+@code {
+    [Parameter]
+    public string CssClass { get; set; } = "surface-card";
+
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

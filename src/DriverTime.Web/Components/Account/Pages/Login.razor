@@ -1,4 +1,5 @@
 @page "/Account/Login"
+@layout Layout.AuthLayout
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 
@@ -11,28 +12,46 @@
 
 <PageTitle>Log in</PageTitle>
 
-<h1>Log in</h1>
+<main class="login-page">
+    <section class="login-card" aria-labelledby="login-title">
+        <a class="brand login-brand" href="/">
+            <img src="/images/drivertime-mark.svg" alt="" />
+            <span>DriverTime</span>
+        </a>
+        <div class="login-intro">
+            <h1 id="login-title">Welcome back</h1>
+            <p>Sign in to keep every delivery moving.</p>
+        </div>
 
-<EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-    @if (!string.IsNullOrEmpty(errorMessage))
-    {
-        <p role="alert">@errorMessage</p>
-    }
+        <EditForm class="login-form" Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <p class="toast toast-error" role="alert">@errorMessage</p>
+            }
 
-    <div>
-        <label for="email">Email</label>
-        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
-        <ValidationMessage For="() => Input.Email" />
-    </div>
-    <div>
-        <label for="password">Password</label>
-        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
-        <ValidationMessage For="() => Input.Password" />
-    </div>
-    <button type="submit">Log in</button>
-</EditForm>
+            <div class="login-field">
+                <label for="email">Email address</label>
+                <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username"
+                           placeholder="you@restaurant.com" />
+                <ValidationMessage For="() => Input.Email" />
+            </div>
+            <div class="login-field">
+                <label for="password">Password</label>
+                <div class="password-field">
+                    <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password"
+                               placeholder="Enter your password" />
+                    <button class="password-toggle" type="button" data-password-toggle aria-controls="password"
+                            aria-pressed="false">Show</button>
+                </div>
+                <ValidationMessage For="() => Input.Password" />
+            </div>
+            <Button Variant="primary" CssClass="login-submit" Type="submit" data-login-submit>Log in</Button>
+        </EditForm>
+        <p class="login-footnote">Private delivery operations, all in one place.</p>
+    </section>
+</main>
 
 @code {
     private string? errorMessage;

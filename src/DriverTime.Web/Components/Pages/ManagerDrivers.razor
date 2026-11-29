@@ -1,24 +1,33 @@
 @page "/manager/drivers"
-@rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
 @using System.ComponentModel.DataAnnotations
+@using DriverTime.Domain
 @inject IManagerService ManagerService
 
 <PageTitle>Drivers</PageTitle>
 
-<h1>Drivers</h1>
+<PageHeader Title="Drivers" Subtitle="Manage your delivery team and account access">
+    <Actions>
+        <a class="button button-primary" href="#add-driver-panel"><Icon Name="plus" /> Add driver</a>
+    </Actions>
+</PageHeader>
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
-    <p role="status">@message</p>
+    <ToastMessage>@message</ToastMessage>
 }
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <p class="form-error" role="alert">@errorMessage</p>
+    <ToastMessage Tone="error" Role="alert" Live="assertive">@errorMessage</ToastMessage>
 }
 
-<section class="message-card">
-    <h2>Add a driver</h2>
+<section class="message-card form-card" id="add-driver-panel">
+    <div class="card-heading">
+        <div>
+            <h2>Add a driver</h2>
+            <p>Create a driver account for your restaurant.</p>
+        </div>
+    </div>
     <EditForm Model="createDriver" OnValidSubmit="CreateDriverAsync" FormName="create-driver">
         <DataAnnotationsValidator />
         <ValidationSummary />
@@ -40,7 +49,7 @@
 
 @if (editingDriverId is Guid)
 {
-    <section class="message-card">
+    <section class="message-card form-card">
         <h2>Edit driver name</h2>
         <EditForm Model="editDriver" OnValidSubmit="SaveDriverNameAsync" FormName="edit-driver">
             <DataAnnotationsValidator />
@@ -53,15 +62,22 @@
     </section>
 }
 
-<h2>Restaurant drivers</h2>
+<div class="section-heading page-section-heading">
+    <div>
+        <h2>Restaurant drivers</h2>
+        <p>People with access to delivery updates</p>
+    </div>
+    <span class="section-count">@drivers.Count</span>
+</div>
 @if (drivers.Count == 0)
 {
-    <p>No drivers found.</p>
+    <EmptyState IconName="drivers" Title="No drivers yet"
+                Description="Add your first driver to start coordinating deliveries." />
 }
 else
 {
-    <div class="table-scroll">
-        <table>
+    <ResponsiveTable CssClass="driver-table">
+        <table class="responsive-table">
             <thead>
                 <tr><th>Name</th><th>Email</th><th>Status</th><th>Active</th><th>Actions</th></tr>
             </thead>
@@ -71,11 +87,12 @@ else
                     <tr>
                         <td>@driver.Name</td>
                         <td>@driver.Email</td>
-                        <td>@driver.Status</td>
-                        <td>@(driver.IsActive ? "Active" : "Inactive")</td>
+                        <td><StatusBadge Tone="@(driver.Status == DriverStatus.OnDelivery ? "live" : driver.Status == DriverStatus.Returning ? "info" : "neutral")">@driver.Status</StatusBadge></td>
+                        <td><StatusBadge Tone="@(driver.IsActive ? "live" : "neutral")">@(driver.IsActive ? "Active" : "Inactive")</StatusBadge></td>
                         <td class="action-cell">
                             <button class="button button-secondary" type="button" @onclick="() => BeginEdit(driver)">Edit name</button>
-                            <button class="button button-secondary" type="button" @onclick="() => SetActiveAsync(driver)">
+                            <button class="button button-secondary" type="button"
+                                    @onclick="() => HandleActiveClickAsync(driver)">
                                 @(driver.IsActive ? "Deactivate" : "Reactivate")
                             </button>
                         </td>
@@ -83,8 +100,15 @@ else
                 }
             </tbody>
         </table>
-    </div>
+    </ResponsiveTable>
 }
+
+<ConfirmDialog IsOpen="@(pendingDeactivation is not null)"
+               Title="Deactivate driver?"
+               Message="@($"Deactivate {pendingDeactivation?.Name}? They will no longer be able to access delivery updates.")"
+               ConfirmLabel="Deactivate driver"
+               OnCancel="CancelDeactivation"
+               OnConfirm="ConfirmDeactivationAsync" />
 
 @code {
     private IReadOnlyList<ManagerDriverDto> drivers = [];
@@ -93,6 +117,7 @@ else
     private Guid? editingDriverId;
     private string? message;
     private string? errorMessage;
+    private ManagerDriverDto? pendingDeactivation;
 
     protected override Task OnInitializedAsync() => LoadDriversAsync();
 
@@ -177,6 +202,30 @@ else
         {
             errorMessage = exception.Message;
         }
+    }
+
+    private Task HandleActiveClickAsync(ManagerDriverDto driver)
+    {
+        if (driver.IsActive)
+        {
+            pendingDeactivation = driver;
+            return Task.CompletedTask;
+        }
+
+        return SetActiveAsync(driver);
+    }
+
+    private void CancelDeactivation() => pendingDeactivation = null;
+
+    private async Task ConfirmDeactivationAsync()
+    {
+        if (pendingDeactivation is not { } driver)
+        {
+            return;
+        }
+
+        pendingDeactivation = null;
+        await SetActiveAsync(driver);
     }
 
     private void ClearMessages()

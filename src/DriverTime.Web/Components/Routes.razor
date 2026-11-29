@@ -4,13 +4,25 @@
             <NotAuthorized Context="authenticationState">
                 @if (authenticationState.User.Identity?.IsAuthenticated != true)
                 {
-                    <p>You need to sign in to view this page. <a href="/Account/Login">Sign in</a></p>
+                    <main class="status-page">
+                        <div class="status-illustration" aria-hidden="true">
+                            <Icon Name="settings" Size="54" />
+                        </div>
+                        <span class="eyebrow">SIGN IN REQUIRED</span>
+                        <h1>Sign in to continue</h1>
+                        <p>This page is available to authorized DriverTime users.</p>
+                        <a class="button button-primary" href="/Account/Login">Sign in</a>
+                    </main>
                 }
                 else
                 {
                     <PageTitle>Access denied</PageTitle>
-                    <h1>Access denied</h1>
-                    <p>Your account does not have permission to view this page.</p>
+                    <main class="status-page">
+                        <span class="eyebrow">ACCESS RESTRICTED</span>
+                        <h1>Access denied</h1>
+                        <p>Your account does not have permission to view this page.</p>
+                        <a class="button button-primary" href="/">Back home</a>
+                    </main>
                 }
             </NotAuthorized>
         </AuthorizeRouteView>

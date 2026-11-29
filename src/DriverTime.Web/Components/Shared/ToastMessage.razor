@@ -1,0 +1,15 @@
+<p class="toast toast-@Tone" role="@Role" aria-live="@Live">@ChildContent</p>
+
+@code {
+    [Parameter]
+    public string Tone { get; set; } = "success";
+
+    [Parameter]
+    public string Role { get; set; } = "status";
+
+    [Parameter]
+    public string Live { get; set; } = "polite";
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

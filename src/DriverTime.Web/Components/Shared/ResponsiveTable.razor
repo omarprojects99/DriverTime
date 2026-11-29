@@ -1,0 +1,11 @@
+<div class="table-scroll @CssClass">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter]
+    public string? CssClass { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

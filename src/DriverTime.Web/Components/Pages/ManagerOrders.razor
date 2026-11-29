@@ -1,5 +1,4 @@
 @page "/manager/orders"
-@rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
 @implements IDisposable
 @using System.ComponentModel.DataAnnotations
@@ -9,32 +8,45 @@
 
 <PageTitle>Orders</PageTitle>
 
-<h1>Orders</h1>
+<PageHeader Title="Orders" Subtitle="Create, assign and track today's delivery orders">
+    <Actions>
+        <a class="button button-primary" href="#order-form"><Icon Name="plus" /> New order</a>
+    </Actions>
+</PageHeader>
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
-    <p role="status">@message</p>
+    <ToastMessage>@message</ToastMessage>
 }
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <p class="form-error" role="alert">@errorMessage</p>
+    <ToastMessage Tone="error" Role="alert" Live="assertive">@errorMessage</ToastMessage>
 }
 
-<section class="message-card">
-    <h2>@(editingOrderId.HasValue ? "Edit order" : "Create order")</h2>
+<section class="message-card form-card" id="order-form">
+    <div class="card-heading">
+        <div>
+            <h2>@(editingOrderId.HasValue ? "Edit order" : "Create order")</h2>
+            <p>Delivery details and destination location</p>
+        </div>
+    </div>
     <EditForm Model="orderForm" OnValidSubmit="SaveOrderAsync" FormName="manager-order">
         <DataAnnotationsValidator />
         <ValidationSummary />
 
         <label for="order-address">Delivery address</label>
-        <input id="order-address"
-                   value="@orderForm.Address"
-                   @oninput="HandleAddressInputAsync"
-                   autocomplete="street-address"
-                   role="combobox"
-                   aria-autocomplete="list"
-                   aria-controls="address-suggestions"
-                   aria-expanded="@(suggestions.Count > 0)" />
+        <div class="autocomplete-field">
+            <input id="order-address"
+                       value="@orderForm.Address"
+                       @oninput="HandleAddressInputAsync"
+                       @onkeydown="HandleSuggestionKeyDown"
+                       autocomplete="street-address"
+                       role="combobox"
+                       aria-autocomplete="list"
+                       aria-controls="address-suggestions"
+                       aria-activedescendant="@(suggestions.Count > 0 ? $"address-suggestion-{selectedSuggestionIndex}" : null)"
+                       aria-expanded="@(suggestions.Count > 0)" />
+        </div>
         <ValidationMessage For="() => orderForm.Address" />
         @if (addressLocationFound)
         {
@@ -51,16 +63,19 @@
         @if (suggestions.Count > 0)
         {
             <ul id="address-suggestions" class="address-suggestions" role="listbox" aria-label="Address suggestions">
-                @foreach (var suggestion in suggestions)
+                @for (var index = 0; index < suggestions.Count; index++)
                 {
-                    <li @key="suggestion">
-                        <button class="address-suggestion" type="button" role="option"
+                    var suggestion = suggestions[index];
+                    <li id="address-suggestion-@index" @key="suggestion">
+                        <button class="address-suggestion @(index == selectedSuggestionIndex ? "suggestion-active" : string.Empty)"
+                                type="button" role="option" aria-selected="@(index == selectedSuggestionIndex)"
                                 @onclick="() => SelectAddressSuggestion(suggestion)">
                             @suggestion.Label
                         </button>
                     </li>
                 }
             </ul>
+            <p class="powered-by">Powered by OpenRouteService</p>
         }
 
         <label for="order-notes">Notes (optional)</label>
@@ -89,34 +104,45 @@
             </InputSelect>
         }
 
-        <button class="button button-primary" type="submit">@(editingOrderId.HasValue ? "Save changes" : "Create order")</button>
+        <div class="form-actions">
+            <button class="button button-primary" type="submit">@(editingOrderId.HasValue ? "Save changes" : "Create order")</button>
         @if (editingOrderId.HasValue)
         {
             <button class="button button-secondary" type="button" @onclick="CancelEdit">Cancel edit</button>
         }
+        </div>
     </EditForm>
 </section>
 
-<div class="filter-row">
-    <label for="status-filter">Today's order status</label>
-    <InputSelect id="status-filter" @bind-Value="statusFilter" @bind-Value:after="LoadOrdersAsync">
+<section class="orders-section">
+    <div class="orders-toolbar">
+        <div class="section-heading">
+            <div>
+                <h2>Today's orders</h2>
+                <p>Orders shown in UTC time</p>
+            </div>
+        </div>
+        <div class="filter-row">
+            <label for="status-filter">Filter by status</label>
+            <InputSelect id="status-filter" @bind-Value="statusFilter" @bind-Value:after="LoadOrdersAsync">
         <option value="">All statuses</option>
         @foreach (var status in Enum.GetValues<OrderStatus>())
         {
             <option value="@status">@status</option>
         }
-    </InputSelect>
-</div>
-<p>Today's orders use the UTC calendar day (00:00 UTC through, but not including, 00:00 UTC tomorrow).</p>
+            </InputSelect>
+        </div>
+    </div>
 
 @if (orderRows.Count == 0)
 {
-    <p>No orders found for this UTC day and status.</p>
+    <EmptyState IconName="orders" Title="No orders found"
+                Description="Try another status filter or create a new order." />
 }
 else
 {
-    <div class="table-scroll">
-        <table>
+    <ResponsiveTable CssClass="orders-table">
+        <table class="responsive-table">
             <thead>
                 <tr><th>Created (UTC)</th><th>Address</th><th>Location</th><th>Notes</th><th>Status</th><th>Assigned driver</th><th>Actions</th></tr>
             </thead>
@@ -126,9 +152,9 @@ else
                     <tr>
                         <td>@row.Order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
                         <td>@row.Order.Address</td>
-                        <td>@(row.Order.LocationFound ? "Location found" : "Not found")</td>
+                        <td><StatusBadge Tone="@(row.Order.LocationFound ? "live" : "neutral")">@(row.Order.LocationFound ? "Location found" : "Not found")</StatusBadge></td>
                         <td>@(row.Order.Notes ?? "—")</td>
-                        <td>@row.Order.Status</td>
+                        <td><StatusBadge Tone="OrderStatusTone(row.Order.Status)">@row.Order.Status</StatusBadge></td>
                         <td>
                             <InputSelect aria-label="Assigned driver" @bind-Value="row.SelectedDriverId">
                                 <option value="">Unassigned</option>
@@ -146,15 +172,24 @@ else
                             }
                             @if (row.Order.Status is not (OrderStatus.Cancelled or OrderStatus.Delivered or OrderStatus.OnDelivery))
                             {
-                                <button class="button button-secondary" type="button" @onclick="() => CancelOrderAsync(row.Order)">Cancel order</button>
+                                <button class="button button-secondary" type="button" @onclick="() => RequestOrderCancellation(row.Order)">Cancel order</button>
                             }
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
-    </div>
+    </ResponsiveTable>
 }
+    <p class="table-footnote">Showing orders from 00:00 UTC through, but not including, 00:00 UTC tomorrow.</p>
+</section>
+
+<ConfirmDialog IsOpen="@(pendingCancellation is not null)"
+               Title="Cancel this order?"
+               Message="@($"Cancel the order for {pendingCancellation?.Address}? This cannot be undone.")"
+               ConfirmLabel="Cancel order"
+               OnCancel="CancelOrderCancellation"
+               OnConfirm="ConfirmOrderCancellationAsync" />
 
 @code {
     [CascadingParameter]
@@ -173,6 +208,8 @@ else
     private bool suggestionsLoading;
     private bool addressLocationFound;
     private string? suggestionError;
+    private int selectedSuggestionIndex;
+    private ManagerOrderDto? pendingCancellation;
 
     protected override async Task OnInitializedAsync()
     {
@@ -195,6 +232,7 @@ else
         addressLocationFound = false;
         suggestionError = null;
         suggestions = [];
+        selectedSuggestionIndex = 0;
 
         var previousCancellation = suggestionsCancellation;
         var requestCancellation = new CancellationTokenSource();
@@ -228,6 +266,7 @@ else
                     string.Equals(query, orderForm.Address.Trim(), StringComparison.Ordinal))
                 {
                     suggestions = results.Suggestions.Take(5).ToArray();
+                    selectedSuggestionIndex = 0;
                     if (results.FailureCategory is not null and not OpenRouteServiceFailureCategory.NotFound)
                     {
                         suggestionError = GetGeocodingFailureMessage(results.FailureCategory);
@@ -268,11 +307,33 @@ else
         suggestionsCancellation = null;
         suggestionsLoading = false;
         suggestions = [];
+        selectedSuggestionIndex = 0;
         suggestionError = null;
         orderForm.Address = suggestion.Label;
         orderForm.Latitude = suggestion.Latitude;
         orderForm.Longitude = suggestion.Longitude;
         addressLocationFound = true;
+    }
+
+    private void HandleSuggestionKeyDown(KeyboardEventArgs args)
+    {
+        if (suggestions.Count == 0)
+        {
+            return;
+        }
+
+        if (args.Key == "ArrowDown")
+        {
+            selectedSuggestionIndex = (selectedSuggestionIndex + 1) % suggestions.Count;
+        }
+        else if (args.Key == "ArrowUp")
+        {
+            selectedSuggestionIndex = (selectedSuggestionIndex - 1 + suggestions.Count) % suggestions.Count;
+        }
+        else if (args.Key == "Enter")
+        {
+            SelectAddressSuggestion(suggestions[selectedSuggestionIndex]);
+        }
     }
 
     private async Task SaveOrderAsync()
@@ -391,6 +452,21 @@ else
         }
     }
 
+    private void RequestOrderCancellation(ManagerOrderDto order) => pendingCancellation = order;
+
+    private void CancelOrderCancellation() => pendingCancellation = null;
+
+    private async Task ConfirmOrderCancellationAsync()
+    {
+        if (pendingCancellation is not { } order)
+        {
+            return;
+        }
+
+        pendingCancellation = null;
+        await CancelOrderAsync(order);
+    }
+
     private void ResetForm()
     {
         orderForm.Address = string.Empty;
@@ -400,6 +476,7 @@ else
         orderForm.AssignedDriverId = null;
         addressLocationFound = false;
         suggestions = [];
+        selectedSuggestionIndex = 0;
         suggestionError = null;
     }
 
