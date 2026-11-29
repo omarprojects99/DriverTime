@@ -20,7 +20,7 @@
 
 <section class="message-card">
     <h2>@(editingOrderId.HasValue ? "Edit order" : "Create order")</h2>
-    <EditForm Model="orderForm" OnValidSubmit="SaveOrderAsync">
+    <EditForm Model="orderForm" OnValidSubmit="SaveOrderAsync" FormName="manager-order">
         <DataAnnotationsValidator />
         <ValidationSummary />
 

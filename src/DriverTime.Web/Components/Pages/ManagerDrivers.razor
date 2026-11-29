@@ -19,7 +19,7 @@
 
 <section class="message-card">
     <h2>Add a driver</h2>
-    <EditForm Model="createDriver" OnValidSubmit="CreateDriverAsync">
+    <EditForm Model="createDriver" OnValidSubmit="CreateDriverAsync" FormName="create-driver">
         <DataAnnotationsValidator />
         <ValidationSummary />
         <label for="driver-name">Name</label>
@@ -42,7 +42,7 @@
 {
     <section class="message-card">
         <h2>Edit driver name</h2>
-        <EditForm Model="editDriver" OnValidSubmit="SaveDriverNameAsync">
+        <EditForm Model="editDriver" OnValidSubmit="SaveDriverNameAsync" FormName="edit-driver">
             <DataAnnotationsValidator />
             <label for="edit-driver-name">Name</label>
             <InputText id="edit-driver-name" @bind-Value="editDriver.Name" />
