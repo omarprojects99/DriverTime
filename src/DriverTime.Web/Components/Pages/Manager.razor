@@ -1,8 +1,321 @@
 @page "/manager"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = AppRoles.Manager)]
+@implements IAsyncDisposable
+@using DriverTime.Application
+@using DriverTime.Domain
+@using DriverTime.Web
+@using Microsoft.JSInterop
+@inject IManagerDashboardService DashboardService
+@inject ILocationBroadcaster LocationBroadcaster
+@inject LiveMapInterop LiveMapInterop
+@inject TimeProvider TimeProvider
 
-<PageTitle>Manager</PageTitle>
+<PageTitle>Manager dashboard</PageTitle>
 
 <h1>Manager dashboard</h1>
-<p>Manager tools will be available here.</p>
+
+<div class="live-connection @(connected ? "connected" : "disconnected")" role="status">
+    @if (connected)
+    {
+        <span>Live updates connected</span>
+    }
+    else
+    {
+        <span>Connection lost. Reconnect to resume live updates.</span>
+    }
+</div>
+
+@if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <p class="form-error" role="alert">@loadError</p>
+}
+else if (snapshot is not null)
+{
+    <p class="restaurant-map-label">@snapshot.Restaurant.Name</p>
+    @if (!string.IsNullOrWhiteSpace(mapError))
+    {
+        <p class="form-error" role="alert">@mapError</p>
+    }
+
+    <div class="manager-live-grid">
+        <div id="manager-live-map" class="manager-live-map" @ref="mapElement"
+             role="region" aria-label="Live driver map"></div>
+        <section class="live-driver-list" aria-label="Drivers on delivery or returning">
+            <h2>Drivers</h2>
+            @if (drivers.Count == 0)
+            {
+                <p>No drivers are currently on delivery or returning.</p>
+            }
+            else
+            {
+                @foreach (var driver in drivers)
+                {
+                    <button class="live-driver-card" type="button" @key="driver.DriverId"
+                            @onclick="() => FocusDriverAsync(driver.DriverId)">
+                        <span class="live-driver-heading">
+                            <strong>@driver.DriverName</strong>
+                            <span class="status-badge @StatusCss(driver)">
+                                @StatusLabel(driver)
+                            </span>
+                        </span>
+                        <span>@driver.OrderAddress</span>
+                        @if (driver.SignalState == DriverSignalState.NoSignal)
+                        {
+                            <span class="no-signal-label">No signal for more than 60 seconds</span>
+                        }
+                        @if (driver.TimestampUtc is DateTimeOffset timestamp)
+                        {
+                            <span>Last update @FormatAge(timestamp) ago</span>
+                        }
+                        else
+                        {
+                            <span>Last update: none received yet</span>
+                        }
+                    </button>
+                }
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly List<ManagerLiveDriverDto> drivers = [];
+    private ManagerDashboardSnapshotDto? snapshot;
+    private IDisposable? subscription;
+    private ElementReference mapElement;
+    private DateTimeOffset clockNowUtc;
+    private bool mapInitialized;
+    private bool connected;
+    private bool disposed;
+    private string? loadError;
+    private string? mapError;
+    private Task? clockTask;
+    private Task? signalTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        clockNowUtc = TimeProvider.GetUtcNow();
+        try
+        {
+            snapshot = await DashboardService.GetLiveSnapshotAsync(lifetime.Token);
+            drivers.AddRange(snapshot.Drivers);
+            subscription = LocationBroadcaster.Subscribe(snapshot.RestaurantId, HandleLocationUpdateAsync);
+            connected = true;
+            clockTask = RunClockAsync(lifetime.Token);
+            signalTask = RunSignalChecksAsync(lifetime.Token);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            loadError = exception.Message;
+        }
+        catch (KeyNotFoundException exception)
+        {
+            loadError = exception.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || snapshot is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await LiveMapInterop.InitializeAsync(
+                mapElement,
+                snapshot.Restaurant.Latitude,
+                snapshot.Restaurant.Longitude,
+                HandleConnectionStateChangedAsync,
+                lifetime.Token);
+            mapInitialized = true;
+            foreach (var driver in drivers)
+            {
+                await LiveMapInterop.UpdateDriverAsync(driver, lifetime.Token);
+            }
+
+            await LiveMapInterop.FitInitialBoundsAsync(lifetime.Token);
+        }
+        catch (JSException)
+        {
+            mapError = "The live map could not be initialized. Refresh the page to try again.";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task HandleLocationUpdateAsync(DriverLocationUpdateDto update)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            if (update.DeliveryStatus is DeliveryStatus.Completed or DeliveryStatus.Cancelled)
+            {
+                drivers.RemoveAll(driver => driver.DriverId == update.DriverId);
+                if (mapInitialized)
+                {
+                    await LiveMapInterop.RemoveDriverAsync(update.DriverId);
+                }
+            }
+            else
+            {
+                var existingIndex = drivers.FindIndex(driver => driver.DriverId == update.DriverId);
+                var existing = existingIndex >= 0 ? drivers[existingIndex] : null;
+                var sameDelivery = existing?.DeliveryId == update.DeliveryId;
+                var timestampUtc = update.TimestampUtc ?? (sameDelivery ? existing?.TimestampUtc : null);
+                var latitude = update.Latitude ?? (sameDelivery ? existing?.Latitude : null);
+                var longitude = update.Longitude ?? (sameDelivery ? existing?.Longitude : null);
+                var driver = new ManagerLiveDriverDto(
+                    update.DriverId,
+                    update.DeliveryId,
+                    update.DriverName,
+                    update.DriverStatus,
+                    update.OrderAddress,
+                    update.OrderLatitude,
+                    update.OrderLongitude,
+                    latitude,
+                    longitude,
+                    timestampUtc,
+                    ManagerDashboardService.GetSignalState(timestampUtc, TimeProvider.GetUtcNow()));
+
+                if (existingIndex >= 0)
+                {
+                    drivers[existingIndex] = driver;
+                }
+                else
+                {
+                    drivers.Add(driver);
+                }
+
+                if (mapInitialized)
+                {
+                    await LiveMapInterop.UpdateDriverAsync(driver);
+                }
+            }
+
+            clockNowUtc = TimeProvider.GetUtcNow();
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleConnectionStateChangedAsync(bool isConnected)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            connected = isConnected;
+            StateHasChanged();
+        });
+    }
+
+    private async Task FocusDriverAsync(Guid driverId)
+    {
+        if (!mapInitialized)
+        {
+            return;
+        }
+
+        try
+        {
+            await LiveMapInterop.FocusDriverAsync(driverId);
+        }
+        catch (JSDisconnectedException)
+        {
+            connected = false;
+        }
+    }
+
+    private async Task RunClockAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), TimeProvider);
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            await InvokeAsync(() =>
+            {
+                clockNowUtc = TimeProvider.GetUtcNow();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private async Task RunSignalChecksAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), TimeProvider);
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            await InvokeAsync(async () =>
+            {
+                clockNowUtc = TimeProvider.GetUtcNow();
+                for (var index = 0; index < drivers.Count; index++)
+                {
+                    var driver = drivers[index];
+                    var signalState = ManagerDashboardService.GetSignalState(
+                        driver.TimestampUtc,
+                        clockNowUtc);
+                    if (signalState == driver.SignalState)
+                    {
+                        continue;
+                    }
+
+                    driver = driver with { SignalState = signalState };
+                    drivers[index] = driver;
+                    if (mapInitialized)
+                    {
+                        await LiveMapInterop.UpdateDriverAsync(driver, cancellationToken);
+                    }
+                }
+
+                StateHasChanged();
+            });
+        }
+    }
+
+    private string FormatAge(DateTimeOffset timestampUtc)
+    {
+        var seconds = Math.Max(0, (int)(clockNowUtc - timestampUtc).TotalSeconds);
+        return seconds == 1 ? "1 second" : $"{seconds} seconds";
+    }
+
+    private static string StatusLabel(ManagerLiveDriverDto driver) =>
+        driver.SignalState == DriverSignalState.NoSignal
+            ? "No signal"
+            : driver.Status == DriverStatus.Returning
+                ? "Returning"
+                : "On delivery";
+
+    private static string StatusCss(ManagerLiveDriverDto driver) =>
+        driver.SignalState == DriverSignalState.NoSignal
+            ? "status-no-signal"
+            : driver.Status == DriverStatus.Returning
+                ? "status-returning"
+                : "status-on-delivery";
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        subscription?.Dispose();
+        lifetime.Cancel();
+
+        var activeTasks = new[] { clockTask, signalTask }.OfType<Task>();
+        try
+        {
+            await Task.WhenAll(activeTasks);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        await LiveMapInterop.DisposeAsync();
+        lifetime.Dispose();
+    }
+}

@@ -95,15 +95,18 @@ public class DriverServiceTests
         Assert.Equal(DeliveryStatus.Active, repository.DeliveryStates[DriverId].Delivery.Status);
         Assert.Equal(OrderStatus.OnDelivery, order.Status);
         Assert.Equal(DriverStatus.OnDelivery, repository.Drivers[DriverId].Status);
+        Assert.Equal(DeliveryStatus.Active, Assert.Single(repository.Broadcaster.Updates).Update.DeliveryStatus);
 
         await service.MarkDeliveredAsync();
         Assert.Equal(DeliveryStatus.Delivered, repository.DeliveryStates[DriverId].Delivery.Status);
         Assert.Equal(OrderStatus.Delivered, order.Status);
         Assert.Equal(DriverStatus.Returning, repository.Drivers[DriverId].Status);
+        Assert.Equal(DeliveryStatus.Delivered, repository.Broadcaster.Updates[^1].Update.DeliveryStatus);
 
         await service.MarkReturnedAsync();
         Assert.Equal(DeliveryStatus.Completed, repository.DeliveryStates[DriverId].Delivery.Status);
         Assert.Equal(DriverStatus.AtRestaurant, repository.Drivers[DriverId].Status);
+        Assert.Equal(DeliveryStatus.Completed, repository.Broadcaster.Updates[^1].Update.DeliveryStatus);
         Assert.Null((await service.GetDashboardAsync()).CurrentDelivery);
     }
 
@@ -124,6 +127,7 @@ public class DriverServiceTests
         Assert.Equal(previousStatus, order.Status);
         Assert.Equal(DeliveryStatus.Cancelled, repository.DeliveryStates[DriverId].Delivery.Status);
         Assert.Equal(DriverStatus.AtRestaurant, repository.Drivers[DriverId].Status);
+        Assert.Equal(DeliveryStatus.Cancelled, repository.Broadcaster.Updates[^1].Update.DeliveryStatus);
         Assert.Single((await service.GetDashboardAsync()).AssignedOrders);
     }
 
@@ -207,6 +211,7 @@ public class DriverServiceTests
         Assert.Equal(DriverId, point.DriverId);
         Assert.Equal(state.Delivery.Id, point.DeliveryId);
         Assert.Equal(Now, point.TimestampUtc);
+        Assert.Equal(Now, repository.Broadcaster.Updates[^1].Update.TimestampUtc);
     }
 
     private static FakeDriverRepository CreateRepository() => new();
@@ -215,6 +220,7 @@ public class DriverServiceTests
         new(
             new FakeCurrentUser(new CurrentUserInfo("driver-user", RestaurantId, AppRoles.Driver)),
             repository,
+            repository.Broadcaster,
             new FixedTimeProvider(Now));
 
     private static Order NewOrder(Guid assignedDriverId, OrderStatus status = OrderStatus.Ready) => new()
@@ -285,6 +291,7 @@ public class DriverServiceTests
         public List<(Guid RestaurantId, Order Order)> Orders { get; } = [];
         public Dictionary<Guid, DriverDeliveryState> DeliveryStates { get; } = [];
         public List<LocationPoint> LocationPoints { get; } = [];
+        public FakeLocationBroadcaster Broadcaster { get; } = new();
 
         public Task<Driver?> FindDriverAsync(
             string userId,
@@ -362,5 +369,19 @@ public class DriverServiceTests
         }
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class FakeLocationBroadcaster : ILocationBroadcaster
+    {
+        public List<(Guid RestaurantId, DriverLocationUpdateDto Update)> Updates { get; } = [];
+
+        public Task Publish(Guid restaurantId, DriverLocationUpdateDto update)
+        {
+            Updates.Add((restaurantId, update));
+            return Task.CompletedTask;
+        }
+
+        public IDisposable Subscribe(Guid restaurantId, Func<DriverLocationUpdateDto, Task> handler) =>
+            throw new NotSupportedException();
     }
 }

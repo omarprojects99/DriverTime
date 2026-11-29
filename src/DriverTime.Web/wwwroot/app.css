@@ -213,6 +213,111 @@ td {
     font-size: 1.1rem;
 }
 
+.manager-live-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.manager-live-map {
+    min-height: 24rem;
+    height: 55vh;
+    border: 1px solid #cbd6dd;
+    border-radius: 0.75rem;
+    background: #e8f0f5;
+    overflow: hidden;
+}
+
+.live-connection {
+    margin-block: 0.75rem;
+    font-weight: 700;
+}
+
+.live-connection.connected {
+    color: #17653a;
+}
+
+.live-connection.disconnected {
+    color: #9a3412;
+}
+
+.restaurant-map-label {
+    margin-block: 0.75rem;
+    color: #435461;
+}
+
+.live-driver-list {
+    min-width: 0;
+}
+
+.live-driver-card {
+    display: flex;
+    width: 100%;
+    min-height: 7rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin-block: 0.75rem;
+    padding: 1rem;
+    border: 1px solid #dce4e9;
+    background: #fff;
+    text-align: left;
+}
+
+.live-driver-card:hover,
+.live-driver-card:focus-visible {
+    outline: 3px solid #8cc9e2;
+}
+
+.live-driver-heading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.status-badge {
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.status-on-delivery {
+    color: #075985;
+    background: #d7effa;
+}
+
+.status-returning {
+    color: #854d0e;
+    background: #fef3c7;
+}
+
+.status-no-signal {
+    color: #39434a;
+    background: #e2e5e8;
+}
+
+.no-signal-label {
+    color: #59636a;
+    font-weight: 700;
+}
+
+.driver-map-icon {
+    border: 0;
+    background: transparent;
+}
+
+.driver-map-icon span {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 55%);
+}
+
 #components-reconnect-modal {
     display: none;
     position: fixed;
@@ -244,5 +349,16 @@ td {
         width: auto;
         min-width: 14rem;
         margin-right: 0.5rem;
+    }
+
+    .manager-live-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.42fr);
+        align-items: start;
+    }
+
+    .manager-live-map {
+        position: sticky;
+        top: 1rem;
+        height: min(72vh, 52rem);
     }
 }

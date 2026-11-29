@@ -5,6 +5,7 @@ namespace DriverTime.Application;
 public sealed class DriverService(
     ICurrentUser currentUser,
     IDriverRepository repository,
+    ILocationBroadcaster locationBroadcaster,
     TimeProvider timeProvider) : IDriverService
 {
     public async Task<DriverDashboardDto> GetDashboardAsync(
@@ -69,6 +70,20 @@ public sealed class DriverService(
         };
 
         await repository.AddDeliveryAsync(delivery, deliveryOrder, cancellationToken);
+        await locationBroadcaster.Publish(
+            restaurantId,
+            new DriverLocationUpdateDto(
+                driver.Id,
+                driver.Name,
+                delivery.Id,
+                null,
+                null,
+                null,
+                order.Latitude,
+                order.Longitude,
+                driver.Status,
+                order.Address,
+                delivery.Status));
     }
 
     public async Task MarkDeliveredAsync(CancellationToken cancellationToken = default)
@@ -79,6 +94,7 @@ public sealed class DriverService(
         state.Delivery.MarkDelivered(timeProvider.GetUtcNow());
         state.Order.MarkDelivered();
         await repository.SaveChangesAsync(cancellationToken);
+        await PublishStatusUpdateAsync(restaurantId, driver, state);
     }
 
     public async Task MarkReturnedAsync(CancellationToken cancellationToken = default)
@@ -88,6 +104,7 @@ public sealed class DriverService(
         driver.MarkReturned();
         state.Delivery.MarkReturned(timeProvider.GetUtcNow());
         await repository.SaveChangesAsync(cancellationToken);
+        await PublishStatusUpdateAsync(restaurantId, driver, state);
     }
 
     public async Task CancelDeliveryAsync(CancellationToken cancellationToken = default)
@@ -103,6 +120,7 @@ public sealed class DriverService(
         state.Order.RestoreAfterCancelledDelivery(previousStatus);
         driver.CancelDelivery();
         await repository.SaveChangesAsync(cancellationToken);
+        await PublishStatusUpdateAsync(restaurantId, driver, state);
     }
 
     public async Task RecordLocationAsync(
@@ -141,7 +159,40 @@ public sealed class DriverService(
             TimestampUtc = timestampUtc
         };
         await repository.AddLocationPointAsync(locationPoint, cancellationToken);
+        await locationBroadcaster.Publish(
+            restaurantId,
+            new DriverLocationUpdateDto(
+                driver.Id,
+                driver.Name,
+                state.Delivery.Id,
+                locationPoint.Latitude,
+                locationPoint.Longitude,
+                locationPoint.TimestampUtc,
+                state.Order.Latitude,
+                state.Order.Longitude,
+                driver.Status,
+                state.Order.Address,
+                state.Delivery.Status));
     }
+
+    private Task PublishStatusUpdateAsync(
+        Guid restaurantId,
+        Driver driver,
+        DriverDeliveryState state) =>
+        locationBroadcaster.Publish(
+            restaurantId,
+            new DriverLocationUpdateDto(
+                driver.Id,
+                driver.Name,
+                state.Delivery.Id,
+                null,
+                null,
+                null,
+                state.Order.Latitude,
+                state.Order.Longitude,
+                driver.Status,
+                state.Order.Address,
+                state.Delivery.Status));
 
     private async Task<(Driver Driver, Guid RestaurantId)> GetCurrentDriverAsync(
         CancellationToken cancellationToken)

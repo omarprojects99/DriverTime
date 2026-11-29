@@ -18,6 +18,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IManagerRepository, ManagerRepository>();
         services.AddScoped<IDriverRepository, DriverRepository>();
+        services.AddScoped<IManagerDashboardRepository, ManagerDashboardRepository>();
+        services.AddScoped<ILocationPointRetentionRepository, LocationPointRetentionRepository>();
+        services.AddScoped<ILocationPointRetentionService, LocationPointRetentionService>();
+        services.AddSingleton<ILocationBroadcaster, InMemoryLocationBroadcaster>();
         return services;
     }
 }

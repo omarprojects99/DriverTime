@@ -6,7 +6,7 @@ DriverTime helps restaurants coordinate delivery orders with their own drivers. 
 
 - .NET 10 SDK
 
-The initial solution setup has no database, map, or external API dependencies.
+Leaflet 1.9.4 is served from the web project's static files. Map tiles use the public OpenStreetMap tile server; it requires internet access and is intended for light use. Configure the database connection through user secrets or environment variables. Location-point retention defaults to 30 days and can be changed with `Retention:LocationPointDays`.
 
 ## Build
 

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="lib/leaflet/leaflet.css" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
@@ -12,6 +13,7 @@
     <div id="components-reconnect-modal" role="alert" aria-live="assertive">
         Connection to the server was lost. Location sharing has stopped while reconnecting.
     </div>
+    <script src="lib/leaflet/leaflet.js"></script>
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
