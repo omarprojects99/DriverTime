@@ -37,10 +37,13 @@
 @code {
     private string? errorMessage;
 
-    [SupplyParameterFromForm]
-    private LoginInput? FormInput { get; set; }
+    [SupplyParameterFromForm(FormName = "login")]
+    private LoginInput Input { get; set; } = default!;
 
-    private LoginInput Input => FormInput ??= new();
+    protected override void OnInitialized()
+    {
+        Input ??= new LoginInput();
+    }
 
     private async Task LoginUser()
     {
