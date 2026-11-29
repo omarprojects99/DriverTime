@@ -24,6 +24,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ILocationPointRetentionService, LocationPointRetentionService>();
         services.AddSingleton<ILocationBroadcaster, InMemoryLocationBroadcaster>();
         services.AddSingleton<OpenRouteServiceRequestGate>();
+        services.AddSingleton<IOpenRouteServiceRequestGate>(provider =>
+            provider.GetRequiredService<OpenRouteServiceRequestGate>());
         services.AddSingleton<OpenRouteServiceRouteCache>();
         services.AddSingleton<OpenRouteServiceGeocodingCache>();
         services.AddHttpClient<OpenRouteServiceClient>(client =>

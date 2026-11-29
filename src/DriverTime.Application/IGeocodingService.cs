@@ -2,13 +2,13 @@ namespace DriverTime.Application;
 
 public interface IGeocodingService
 {
-    Task<IReadOnlyList<AddressSuggestion>> GetSuggestionsAsync(
+    Task<AddressSuggestionsResult> GetSuggestionsAsync(
         string address,
         string countryCode,
         GeoCoordinate? focus,
         CancellationToken cancellationToken = default);
 
-    Task<GeoCoordinate?> GeocodeAsync(
+    Task<GeocodingResult> GeocodeAsync(
         string address,
         string countryCode,
         GeoCoordinate? focus,

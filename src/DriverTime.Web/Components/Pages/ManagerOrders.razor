@@ -227,7 +227,11 @@ else
                 if (ReferenceEquals(suggestionsCancellation, requestCancellation) &&
                     string.Equals(query, orderForm.Address.Trim(), StringComparison.Ordinal))
                 {
-                    suggestions = results.Take(5).ToArray();
+                    suggestions = results.Suggestions.Take(5).ToArray();
+                    if (results.FailureCategory is not null and not GeocodingFailureCategory.NotFound)
+                    {
+                        suggestionError = GetGeocodingFailureMessage(results.FailureCategory);
+                    }
                 }
             }
             finally
@@ -290,7 +294,7 @@ else
                 }
                 else
                 {
-                    errorMessage = "Address not found, please set the location manually";
+                    errorMessage = GetGeocodingFailureMessage(result.FailureCategory);
                 }
             }
             else
@@ -308,7 +312,7 @@ else
                 }
                 else
                 {
-                    errorMessage = "Address not found, please set the location manually";
+                    errorMessage = GetGeocodingFailureMessage(result.FailureCategory);
                 }
             }
 
@@ -404,6 +408,24 @@ else
         message = null;
         errorMessage = null;
     }
+
+    private static string GetGeocodingFailureMessage(GeocodingFailureCategory? category) =>
+        category switch
+        {
+            GeocodingFailureCategory.NotFound =>
+                "Address not found. Try street, number, postal code and city, or set the location manually.",
+            GeocodingFailureCategory.KeyMissing =>
+                "Address lookup is not configured (missing routing key). Set the location manually.",
+            GeocodingFailureCategory.KeyRejected =>
+                "The routing key was rejected. Check the key in the server configuration.",
+            GeocodingFailureCategory.RateLimited =>
+                "Too many address lookups right now. Try again in a minute or set the location manually.",
+            GeocodingFailureCategory.Unavailable =>
+                "The address service is not reachable. Set the location manually.",
+            GeocodingFailureCategory.InvalidResponse =>
+                "The address service returned an invalid response. Set the location manually.",
+            _ => "Address lookup failed. Set the location manually."
+        };
 
     public void Dispose()
     {

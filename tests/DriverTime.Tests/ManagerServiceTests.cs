@@ -138,6 +138,7 @@ public class ManagerServiceTests
         var order = Assert.Single(repository.Orders).Order;
         Assert.Equal(order.Id, result.OrderId);
         Assert.False(result.LocationFound);
+        Assert.Equal(GeocodingFailureCategory.NotFound, result.FailureCategory);
         Assert.Null(order.Latitude);
         Assert.Null(order.Longitude);
     }
@@ -171,7 +172,7 @@ public class ManagerServiceTests
 
         var suggestions = await service.GetAddressSuggestionsAsync("Dortmund");
 
-        Assert.Equal(5, suggestions.Count);
+        Assert.Equal(5, suggestions.Suggestions.Count);
         Assert.Equal("Dortmund", geocoding.LastAddress);
         Assert.Equal("DE", geocoding.LastCountryCode);
         Assert.Equal(new GeoCoordinate(51.5483, 7.5300), geocoding.LastFocus);
@@ -240,7 +241,7 @@ public class ManagerServiceTests
         public string? LastCountryCode { get; private set; }
         public GeoCoordinate? LastFocus { get; private set; }
 
-        public Task<IReadOnlyList<AddressSuggestion>> GetSuggestionsAsync(
+        public Task<AddressSuggestionsResult> GetSuggestionsAsync(
             string address,
             string countryCode,
             GeoCoordinate? focus,
@@ -249,15 +250,15 @@ public class ManagerServiceTests
             LastAddress = address;
             LastCountryCode = countryCode;
             LastFocus = focus;
-            return Task.FromResult(Suggestions);
+            return Task.FromResult(new AddressSuggestionsResult(Suggestions, null));
         }
 
-        public Task<GeoCoordinate?> GeocodeAsync(
+        public Task<GeocodingResult> GeocodeAsync(
             string address,
             string countryCode,
             GeoCoordinate? focus,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult<GeoCoordinate?>(null);
+            Task.FromResult(new GeocodingResult(null, GeocodingFailureCategory.NotFound));
     }
 
     private sealed class FakeManagerRepository : IManagerRepository

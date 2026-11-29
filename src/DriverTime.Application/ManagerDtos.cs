@@ -51,4 +51,7 @@ public sealed record UpdateRestaurantSettingsRequest(
     double Longitude,
     int NextOrderPrepMinutes);
 
-public sealed record OrderLocationResult(Guid OrderId, bool LocationFound);
+public sealed record OrderLocationResult(
+    Guid OrderId,
+    bool LocationFound,
+    GeocodingFailureCategory? FailureCategory = null);

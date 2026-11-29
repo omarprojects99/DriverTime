@@ -6,7 +6,14 @@ public enum OpenRouteServiceEndpoint
     Geocoding
 }
 
-public sealed class OpenRouteServiceRequestGate(TimeProvider timeProvider)
+public interface IOpenRouteServiceRequestGate
+{
+    Task<bool> TryAcquireAsync(
+        OpenRouteServiceEndpoint endpoint,
+        CancellationToken cancellationToken);
+}
+
+public sealed class OpenRouteServiceRequestGate(TimeProvider timeProvider) : IOpenRouteServiceRequestGate
 {
     private static readonly TimeSpan MinimumRequestSpacing = TimeSpan.FromSeconds(2);
     private static readonly IReadOnlyDictionary<OpenRouteServiceEndpoint, int> DailyLimits =
