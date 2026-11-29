@@ -70,7 +70,7 @@ else if (snapshot is not null)
                         }
                         else
                         {
-                            <span>Last update: none received yet</span>
+                            <span>Waiting for the first GPS point</span>
                         }
                     </button>
                 }
@@ -130,6 +130,7 @@ else if (snapshot is not null)
                 snapshot.Restaurant.Latitude,
                 snapshot.Restaurant.Longitude,
                 HandleConnectionStateChangedAsync,
+                HandleMapErrorAsync,
                 lifetime.Token);
             mapInitialized = true;
             foreach (var driver in drivers)
@@ -214,6 +215,20 @@ else if (snapshot is not null)
         await InvokeAsync(() =>
         {
             connected = isConnected;
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleMapErrorAsync(string message)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            mapError = message;
             StateHasChanged();
         });
     }

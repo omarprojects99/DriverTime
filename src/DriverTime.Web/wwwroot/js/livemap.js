@@ -4,11 +4,28 @@ let reconnectObserver = null;
 let onlineHandler = null;
 let offlineHandler = null;
 let restaurantMarker = null;
+let tileLayer = null;
+let resizeObserver = null;
 const driverMarkers = new Map();
 const destinationMarkers = new Map();
 
 function sendConnectionState(connected) {
-    dotNetReference?.invokeMethodAsync("ConnectionStateChangedAsync", connected).catch(() => {});
+    dotNetReference?.invokeMethodAsync("ConnectionStateChangedAsync", connected)
+        .catch(error => console.error("Could not report map connection state.", error));
+}
+
+function reportMapError(message) {
+    dotNetReference?.invokeMethodAsync("MapErrorChangedAsync", message)
+        .catch(error => console.error("Could not report a live map error.", error));
+}
+
+function invalidateMapSize() {
+    if (!map) {
+        return;
+    }
+
+    map.invalidateSize({ pan: false });
+    requestAnimationFrame(() => map?.invalidateSize({ pan: false }));
 }
 
 function reconnectModalIsVisible() {
@@ -38,14 +55,6 @@ function createPopupContent(driver) {
     return content;
 }
 
-function driverPosition(driver) {
-    if (Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude)) {
-        return [driver.latitude, driver.longitude];
-    }
-
-    return [map.getCenter().lat, map.getCenter().lng];
-}
-
 function driverIcon(signalState) {
     const color = signalState === 1 ? "#77818a" : "#087eae";
     return L.divIcon({
@@ -62,15 +71,22 @@ export function initializeMap(element, latitude, longitude, receiver) {
     map = L.map(element, { zoomControl: true });
 
     // The public OpenStreetMap tile server is for light use; replace it before heavy production use.
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap contributors"
-    }).addTo(map);
+    });
+    tileLayer.on("tileerror", () => {
+        reportMapError("Map tiles could not be loaded. Check your internet connection and try again.");
+    });
+    tileLayer.addTo(map);
 
     restaurantMarker = L.marker([latitude, longitude])
         .bindPopup("Restaurant")
         .addTo(map);
     map.setView([latitude, longitude], 14);
+    invalidateMapSize();
+    resizeObserver = new ResizeObserver(invalidateMapSize);
+    resizeObserver.observe(element);
 
     onlineHandler = () => sendConnectionState(!reconnectModalIsVisible());
     offlineHandler = () => sendConnectionState(false);
@@ -85,16 +101,25 @@ export function updateDriver(driver) {
         return;
     }
 
+    const hasLocation = Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude);
     let marker = driverMarkers.get(driver.driverId);
-    const position = driverPosition(driver);
-    if (!marker) {
-        marker = L.marker(position, { icon: driverIcon(driver.signalState) }).addTo(map);
-        driverMarkers.set(driver.driverId, marker);
+    if (!hasLocation) {
+        if (marker) {
+            map.removeLayer(marker);
+            driverMarkers.delete(driver.driverId);
+        }
     } else {
-        marker.setLatLng(position);
-        marker.setIcon(driverIcon(driver.signalState));
+        const position = [driver.latitude, driver.longitude];
+        if (!marker) {
+            marker = L.marker(position, { icon: driverIcon(driver.signalState) }).addTo(map);
+            driverMarkers.set(driver.driverId, marker);
+        } else {
+            marker.setLatLng(position);
+            marker.setIcon(driverIcon(driver.signalState));
+        }
+
+        marker.bindPopup(createPopupContent(driver));
     }
-    marker.bindPopup(createPopupContent(driver));
 
     const hasDestination = Number.isFinite(driver.orderLatitude) &&
         Number.isFinite(driver.orderLongitude);
@@ -118,6 +143,8 @@ export function updateDriver(driver) {
         map.removeLayer(destinationMarker);
         destinationMarkers.delete(driver.driverId);
     }
+
+    invalidateMapSize();
 }
 
 export function fitInitialBounds() {
@@ -129,6 +156,7 @@ export function fitInitialBounds() {
     if (markers.length > 1) {
         map.fitBounds(L.featureGroup(markers).getBounds().pad(0.15), { maxZoom: 15 });
     }
+    invalidateMapSize();
 }
 
 export function focusDriver(driverId) {
@@ -156,6 +184,8 @@ export function removeDriver(driverId) {
 export function disposeMap() {
     reconnectObserver?.disconnect();
     reconnectObserver = null;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
     if (onlineHandler) {
         window.removeEventListener("online", onlineHandler);
         onlineHandler = null;
@@ -170,6 +200,7 @@ export function disposeMap() {
         map = null;
     }
 
+    tileLayer = null;
     driverMarkers.clear();
     destinationMarkers.clear();
     restaurantMarker = null;

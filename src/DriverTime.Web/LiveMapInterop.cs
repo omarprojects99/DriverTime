@@ -9,15 +9,18 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
     private IJSObjectReference? _module;
     private DotNetObjectReference<LiveMapInterop>? _dotNetReference;
     private Func<bool, Task>? _connectionStateChanged;
+    private Func<string, Task>? _mapErrorChanged;
 
     public async Task InitializeAsync(
         ElementReference mapElement,
         double latitude,
         double longitude,
         Func<bool, Task> connectionStateChanged,
+        Func<string, Task> mapErrorChanged,
         CancellationToken cancellationToken = default)
     {
         _connectionStateChanged = connectionStateChanged;
+        _mapErrorChanged = mapErrorChanged;
         _dotNetReference = DotNetObjectReference.Create(this);
         var module = await GetModuleAsync(cancellationToken);
         await module.InvokeVoidAsync(
@@ -63,6 +66,10 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
     public Task ConnectionStateChangedAsync(bool connected) =>
         _connectionStateChanged?.Invoke(connected) ?? Task.CompletedTask;
 
+    [JSInvokable]
+    public Task MapErrorChangedAsync(string message) =>
+        _mapErrorChanged?.Invoke(message) ?? Task.CompletedTask;
+
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)
@@ -82,6 +89,7 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
         _dotNetReference?.Dispose();
         _dotNetReference = null;
         _connectionStateChanged = null;
+        _mapErrorChanged = null;
     }
 
     private async Task<IJSObjectReference> GetModuleAsync(CancellationToken cancellationToken)
