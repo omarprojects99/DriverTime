@@ -10,6 +10,7 @@
 @inject ILocationBroadcaster LocationBroadcaster
 @inject LiveMapInterop LiveMapInterop
 @inject TimeProvider TimeProvider
+@inject ILogger<Manager> Logger
 
 <PageTitle>Manager dashboard</PageTitle>
 
@@ -30,56 +31,60 @@
 {
     <p class="form-error" role="alert">@loadError</p>
 }
-else if (snapshot is not null)
+@if (snapshot is not null)
 {
     <p class="restaurant-map-label">@snapshot.Restaurant.Name</p>
-    @if (!string.IsNullOrWhiteSpace(mapError))
-    {
-        <p class="form-error" role="alert">@mapError</p>
-    }
-
-    <div class="manager-live-grid">
-        <div id="manager-live-map" class="manager-live-map" @ref="mapElement"
-             role="region" aria-label="Live driver map"></div>
-        <section class="live-driver-list" aria-label="Drivers on delivery or returning">
-            <h2>Drivers</h2>
-            @if (drivers.Count == 0)
-            {
-                <p>No drivers are currently on delivery or returning.</p>
-            }
-            else
-            {
-                @foreach (var driver in drivers)
-                {
-                    <button class="live-driver-card" type="button" @key="driver.DriverId"
-                            @onclick="() => FocusDriverAsync(driver.DriverId)">
-                        <span class="live-driver-heading">
-                            <strong>@driver.DriverName</strong>
-                            <span class="status-badge @StatusCss(driver)">
-                                @StatusLabel(driver)
-                            </span>
-                        </span>
-                        <span>@driver.OrderAddress</span>
-                        @if (driver.SignalState == DriverSignalState.NoSignal)
-                        {
-                            <span class="no-signal-label">No signal for more than 60 seconds</span>
-                        }
-                        @if (driver.TimestampUtc is DateTimeOffset timestamp)
-                        {
-                            <span>Last update @FormatAge(timestamp) ago</span>
-                        }
-                        else
-                        {
-                            <span>Waiting for the first GPS point</span>
-                        }
-                    </button>
-                }
-            }
-        </section>
-    </div>
+}
+@if (!string.IsNullOrWhiteSpace(mapError))
+{
+    <p class="form-error" role="alert">@mapError</p>
 }
 
+<div class="manager-live-grid">
+    <div>
+        <div @key="MapContainerKey" id="manager-live-map" class="manager-live-map" @ref="mapElement"
+             role="region" aria-label="Live driver map"></div>
+        <p class="map-status" role="status">@mapStatus</p>
+    </div>
+    <section class="live-driver-list" aria-label="Drivers on delivery or returning">
+        <h2>Drivers</h2>
+        @if (drivers.Count == 0)
+        {
+            <p>No drivers are currently on delivery or returning.</p>
+        }
+        else
+        {
+            @foreach (var driver in drivers)
+            {
+                <button class="live-driver-card" type="button" @key="driver.DriverId"
+                        @onclick="() => FocusDriverAsync(driver.DriverId)">
+                    <span class="live-driver-heading">
+                        <strong>@driver.DriverName</strong>
+                        <span class="status-badge @StatusCss(driver)">
+                            @StatusLabel(driver)
+                        </span>
+                    </span>
+                    <span>@driver.OrderAddress</span>
+                    @if (driver.SignalState == DriverSignalState.NoSignal)
+                    {
+                        <span class="no-signal-label">No signal for more than 60 seconds</span>
+                    }
+                    @if (driver.TimestampUtc is DateTimeOffset timestamp)
+                    {
+                        <span>Last update @FormatAge(timestamp) ago</span>
+                    }
+                    else
+                    {
+                        <span>Waiting for the first GPS point</span>
+                    }
+                </button>
+            }
+        }
+    </section>
+</div>
+
 @code {
+    private const string MapContainerKey = "manager-live-map";
     private readonly CancellationTokenSource lifetime = new();
     private readonly List<ManagerLiveDriverDto> drivers = [];
     private ManagerDashboardSnapshotDto? snapshot;
@@ -87,10 +92,13 @@ else if (snapshot is not null)
     private ElementReference mapElement;
     private DateTimeOffset clockNowUtc;
     private bool mapInitialized;
+    private bool mapInitializationFailed;
     private bool connected;
     private bool disposed;
     private string? loadError;
     private string? mapError;
+    private string mapStatus = "Map: starting";
+    private Task? mapInitializationTask;
     private Task? clockTask;
     private Task? signalTask;
 
@@ -109,42 +117,98 @@ else if (snapshot is not null)
         catch (UnauthorizedAccessException exception)
         {
             loadError = exception.Message;
+            mapStatus = "Map: failed - dashboard unavailable";
         }
         catch (KeyNotFoundException exception)
         {
             loadError = exception.Message;
+            mapStatus = "Map: failed - dashboard unavailable";
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        EnsureMapInitializedAsync();
+
+    private Task EnsureMapInitializedAsync(bool force = false)
     {
-        if (!firstRender || snapshot is null)
+        if (disposed || snapshot is null || loadError is not null || mapInitializationTask is not null ||
+            (mapInitializationFailed && !force))
         {
-            return;
+            return mapInitializationTask ?? Task.CompletedTask;
         }
 
+        if (mapInitialized && !force)
+        {
+            return Task.CompletedTask;
+        }
+
+        mapStatus = "Map: starting";
+        mapError = null;
+        mapInitializationFailed = false;
+        mapInitializationTask = StartMapInitializationAsync(snapshot);
+        return mapInitializationTask;
+    }
+
+    private async Task StartMapInitializationAsync(ManagerDashboardSnapshotDto currentSnapshot)
+    {
+        await Task.Yield();
+        await InitializeMapAsync(currentSnapshot);
+    }
+
+    private async Task InitializeMapAsync(ManagerDashboardSnapshotDto currentSnapshot)
+    {
         try
         {
             await LiveMapInterop.InitializeAsync(
                 mapElement,
-                snapshot.Restaurant.Latitude,
-                snapshot.Restaurant.Longitude,
+                currentSnapshot.Restaurant.Latitude,
+                currentSnapshot.Restaurant.Longitude,
                 HandleConnectionStateChangedAsync,
                 HandleMapErrorAsync,
                 lifetime.Token);
-            mapInitialized = true;
             foreach (var driver in drivers)
             {
                 await LiveMapInterop.UpdateDriverAsync(driver, lifetime.Token);
             }
 
             await LiveMapInterop.FitInitialBoundsAsync(lifetime.Token);
+            mapInitialized = true;
+            mapStatus = "Map: ready";
         }
-        catch (JSException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            mapError = "The live map could not be initialized. Refresh the page to try again.";
-            await InvokeAsync(StateHasChanged);
+            mapInitialized = false;
+            mapInitializationFailed = true;
+            mapStatus = $"Map: failed - {GetShortFailureReason(exception)}";
+            Logger.LogError(exception, "Manager live map initialization failed.");
+            try
+            {
+                await LiveMapInterop.LogInitializationFailureAsync(mapStatus);
+            }
+            catch (JSDisconnectedException loggingException)
+            {
+                Logger.LogWarning(loggingException, "Could not report the map failure to the browser console because the circuit disconnected.");
+            }
         }
+        finally
+        {
+            mapInitializationTask = null;
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private static string GetShortFailureReason(Exception exception)
+    {
+        var reason = exception.Message.Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return "initialization error";
+        }
+
+        return reason.Length <= 80 ? reason : $"{reason[..77]}...";
     }
 
     private async Task HandleLocationUpdateAsync(DriverLocationUpdateDto update)
@@ -212,11 +276,56 @@ else if (snapshot is not null)
             return;
         }
 
+        var shouldReinitialize = false;
         await InvokeAsync(() =>
         {
+            shouldReinitialize = isConnected && !connected && snapshot is not null;
             connected = isConnected;
+            if (shouldReinitialize)
+            {
+                mapInitialized = false;
+                mapInitializationFailed = false;
+                mapStatus = "Map: starting";
+            }
+
             StateHasChanged();
         });
+
+        if (shouldReinitialize)
+        {
+            _ = ReinitializeAfterReconnectAsync();
+        }
+    }
+
+    private async Task ReinitializeAfterReconnectAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), lifetime.Token);
+            while (mapInitializationTask is Task initializationTask)
+            {
+                await initializationTask;
+            }
+
+            if (disposed)
+            {
+                return;
+            }
+
+            await InvokeAsync(() => EnsureMapInitializedAsync(force: true));
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not restart the manager live map after reconnecting.");
+            if (!disposed)
+            {
+                mapStatus = $"Map: failed - {GetShortFailureReason(exception)}";
+                await InvokeAsync(StateHasChanged);
+            }
+        }
     }
 
     private async Task HandleMapErrorAsync(string message)

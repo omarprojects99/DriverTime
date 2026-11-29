@@ -70,6 +70,9 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
     public Task MapErrorChangedAsync(string message) =>
         _mapErrorChanged?.Invoke(message) ?? Task.CompletedTask;
 
+    public Task LogInitializationFailureAsync(string message) =>
+        jsRuntime.InvokeVoidAsync("console.error", "Live map initialization failed.", message).AsTask();
+
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)
