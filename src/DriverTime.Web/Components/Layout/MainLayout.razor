@@ -9,7 +9,7 @@
             <Authorized Context="auth">
                 <div class="account-actions">
                     <span class="account-email">@auth.User.Identity?.Name</span>
-                    <form @ref="logoutForm" action="/Account/Logout" method="post"
+                    <form @ref="logoutForm" action="/Account/Logout/Submit" method="post"
                           @onsubmit="LogoutAsync" @onsubmit:preventDefault="true">
                         <AntiforgeryToken />
                         <button class="button button-secondary" type="submit">Logout</button>

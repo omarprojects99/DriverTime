@@ -20,8 +20,11 @@ builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, Applica
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IManagerService, ManagerService>();
 builder.Services.AddScoped<IDriverService, DriverService>();
+builder.Services.AddScoped<IManagerDashboardService, ManagerDashboardService>();
 builder.Services.AddScoped<DriverLocationInterop>();
+builder.Services.AddScoped<LiveMapInterop>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<LocationPointRetentionWorker>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services
@@ -55,7 +58,7 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.MapPost(
-        "/Account/Logout",
+        "/Account/Logout/Submit",
         async (
             SignInManager<ApplicationUser> signInManager) =>
         {
