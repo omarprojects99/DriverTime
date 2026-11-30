@@ -83,13 +83,13 @@
         {
             if (await UserManager.IsInRoleAsync(user, AppRoles.Manager))
             {
-                NavigationManager.NavigateTo(RoleHomePage.For(AppRoles.Manager)!);
+                NavigationManager.NavigateTo(RoleHomePage.For(AppRoles.Manager)!, forceLoad: true);
                 return;
             }
 
             if (await UserManager.IsInRoleAsync(user, AppRoles.Driver))
             {
-                NavigationManager.NavigateTo(RoleHomePage.For(AppRoles.Driver)!);
+                NavigationManager.NavigateTo(RoleHomePage.For(AppRoles.Driver)!, forceLoad: true);
                 return;
             }
         }
