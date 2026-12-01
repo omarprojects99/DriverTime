@@ -181,9 +181,12 @@ public sealed class ManagerMapRenderingTests
         {
             WaitUntil = WaitUntilState.DOMContentLoaded
         });
-        await page.Locator(".mobile-theme-select").SelectOptionAsync("light");
+        await page.Locator(".app-shell[data-ui-ready='true']").WaitForAsync(
+            new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
         var addressInput = page.Locator("#order-address");
+        await addressInput.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
         await addressInput.FillAsync("Sample");
+        Assert.Equal("Sample", await host.Manager.WaitForSuggestionsRequestAsync());
         var suggestion = page.Locator("#address-suggestions .address-suggestion");
         await suggestion.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
         await addressInput.PressAsync("ArrowDown");
@@ -256,15 +259,21 @@ public sealed class ManagerMapRenderingTests
         public static readonly Guid RestaurantId = Guid.Parse("ad00b1e2-3018-4914-8510-7a8a15bf3f34");
         private readonly WebApplication _app;
 
-        private TestManagerHost(WebApplication app, string address, FakeManagerDashboardService dashboard)
+        private TestManagerHost(
+            WebApplication app,
+            string address,
+            FakeManagerDashboardService dashboard,
+            FakeManagerService manager)
         {
             _app = app;
             Address = address;
             Dashboard = dashboard;
+            Manager = manager;
         }
 
         public string Address { get; }
         public FakeManagerDashboardService Dashboard { get; }
+        public FakeManagerService Manager { get; }
 
         public static async Task<TestManagerHost> StartAsync()
         {
@@ -293,7 +302,9 @@ public sealed class ManagerMapRenderingTests
             builder.Services.AddSingleton<FakeManagerDashboardService>();
             builder.Services.AddSingleton<IManagerDashboardService>(
                 services => services.GetRequiredService<FakeManagerDashboardService>());
-            builder.Services.AddSingleton<IManagerService, FakeManagerService>();
+            var geocoding = new FakeGeocodingService();
+            var manager = new FakeManagerService(geocoding);
+            builder.Services.AddSingleton<IManagerService>(manager);
             builder.Services.AddSingleton<IDriverService, FakeDriverService>();
             builder.Services.AddSingleton<ILocationBroadcaster, EmptyLocationBroadcaster>();
 
@@ -311,7 +322,7 @@ public sealed class ManagerMapRenderingTests
             var addresses = app.Services.GetRequiredService<IServer>().Features
                 .Get<IServerAddressesFeature>()!;
             var address = addresses.Addresses.Single();
-            return new TestManagerHost(app, address, dashboard);
+            return new TestManagerHost(app, address, dashboard, manager);
         }
 
         public async ValueTask DisposeAsync() => await _app.DisposeAsync();
@@ -428,8 +439,14 @@ public sealed class ManagerMapRenderingTests
         }
     }
 
-    private sealed class FakeManagerService : IManagerService
+    private sealed class FakeManagerService(FakeGeocodingService geocoding) : IManagerService
         {
+            private readonly TaskCompletionSource<string> suggestionsRequestCompleted =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public Task<string> WaitForSuggestionsRequestAsync() =>
+                suggestionsRequestCompleted.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
             private static readonly Guid DriverId = Guid.Parse("da205058-7a1a-43bc-a9a8-cce8f19a87ec");
             private static readonly Guid OrderId = Guid.Parse("4ceab738-aebf-458f-8b48-7e78f160fa4b");
 
@@ -474,12 +491,14 @@ public sealed class ManagerMapRenderingTests
             public Task<IReadOnlyList<ActiveDriverOption>> GetActiveDriversAsync(CancellationToken cancellationToken = default) =>
                 Task.FromResult<IReadOnlyList<ActiveDriverOption>>([new ActiveDriverOption(DriverId, "Avery Driver")]);
 
-            public Task<AddressSuggestionsResult> GetAddressSuggestionsAsync(
+            public async Task<AddressSuggestionsResult> GetAddressSuggestionsAsync(
                 string address,
-                CancellationToken cancellationToken = default) =>
-                Task.FromResult(new AddressSuggestionsResult(
-                    [new AddressSuggestion("12 Sample Street, Dortmund", 51.5200, 7.4700)],
-                    null));
+                CancellationToken cancellationToken = default)
+            {
+                var result = await geocoding.GetSuggestionsAsync(address, "DE", null, cancellationToken);
+                suggestionsRequestCompleted.TrySetResult(address);
+                return result;
+            }
 
             public Task<OrderLocationResult> CreateOrderAsync(
                 CreateOrderRequest request,
@@ -505,6 +524,25 @@ public sealed class ManagerMapRenderingTests
             public Task UpdateRestaurantSettingsAsync(
                 UpdateRestaurantSettingsRequest request,
                 CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeGeocodingService : IGeocodingService
+    {
+        public Task<AddressSuggestionsResult> GetSuggestionsAsync(
+            string address,
+            string countryCode,
+            GeoCoordinate? focus,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AddressSuggestionsResult(
+                [new AddressSuggestion("12 Sample Street, Dortmund", 51.5200, 7.4700)],
+                null));
+
+        public Task<GeocodingResult> GeocodeAsync(
+            string address,
+            string countryCode,
+            GeoCoordinate? focus,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GeocodingResult(null, OpenRouteServiceFailureCategory.NotFound));
     }
 
     private sealed class FakeDriverService : IDriverService

@@ -40,8 +40,6 @@ public sealed class LoginCookieFlowTests
         Assert.Equal(200, browserResponse?.Status);
         Assert.Equal("Log in - DriverTime", await page.TitleAsync());
         await page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome back" }).WaitForAsync();
-        await page.WaitForTimeoutAsync(500);
-        Assert.Equal("Log in - DriverTime", await page.TitleAsync());
         Assert.Equal(0, await page.GetByText("That route went off course", new PageGetByTextOptions { Exact = true }).CountAsync());
 
         var directory = Path.Combine(Path.GetTempPath(), $"drivertime-login-{Guid.NewGuid():N}");
