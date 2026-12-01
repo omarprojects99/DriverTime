@@ -23,7 +23,7 @@ namespace DriverTime.Tests;
 public sealed class LandingPageRoutingTests
 {
     [Fact]
-    public async Task AnonymousRootRendersLandingPageAndMetadata()
+    public async Task AnonymousRootDefaultsToGermanEvenWhenBrowserPrefersEnglish()
     {
         await using var host = await LandingPageTestHost.StartAsync();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/");
@@ -32,10 +32,13 @@ public sealed class LandingPageRoutingTests
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Know where your drivers are.", html, StringComparison.Ordinal);
+        Assert.Contains("Wissen Sie, wo Ihre Fahrer sind.", html, StringComparison.Ordinal);
+        Assert.Contains("<html lang=\"de\">", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/Account/Login\"", html, StringComparison.Ordinal);
-        Assert.Contains(">Log in", html, StringComparison.Ordinal);
-        Assert.Contains("<title>DriverTime | Delivery operations, made simple</title>", html, StringComparison.Ordinal);
+        Assert.Contains(">Anmelden", html, StringComparison.Ordinal);
+        Assert.Contains("lang=\"de\"", html, StringComparison.Ordinal);
+        Assert.Contains("lang=\"en\"", html, StringComparison.Ordinal);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(html, "class=\"language-flag\"").Count);
         Assert.Contains("property=\"og:image\"", html, StringComparison.Ordinal);
     }
 
@@ -190,8 +193,7 @@ public sealed class LandingPageRoutingTests
                 options.SupportedUICultures = supported;
                 options.RequestCultureProviders =
                 [
-                    new CookieRequestCultureProvider(),
-                    new AcceptLanguageHeaderRequestCultureProvider()
+                    new CookieRequestCultureProvider()
                 ];
             });
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();

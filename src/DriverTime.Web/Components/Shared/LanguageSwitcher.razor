@@ -1,9 +1,25 @@
 @inject NavigationManager Navigation
 
 <nav class="language-switcher" aria-label="Sprache / Language">
-    <a href="@CultureUrl("de")" lang="de" aria-current="@(IsCurrentCulture("de") ? "true" : null)">DE</a>
+    <a class="language-german" href="@CultureUrl("de")" lang="de" aria-current="@(IsCurrentCulture("de") ? "true" : null)">
+        <svg class="language-flag" width="14" height="9" viewBox="0 0 18 12" aria-hidden="true" focusable="false">
+            <path fill="#111" d="M0 0h18v4H0z" />
+            <path fill="#D00" d="M0 4h18v4H0z" />
+            <path fill="#FFCE00" d="M0 8h18v4H0z" />
+        </svg>
+        <span>DE</span>
+    </a>
     <span aria-hidden="true">|</span>
-    <a href="@CultureUrl("en")" lang="en" aria-current="@(IsCurrentCulture("en") ? "true" : null)">EN</a>
+    <a class="language-english" href="@CultureUrl("en")" lang="en" aria-current="@(IsCurrentCulture("en") ? "true" : null)">
+        <span>EN</span>
+        <svg class="language-flag" width="14" height="9" viewBox="0 0 18 12" aria-hidden="true" focusable="false">
+            <path fill="#012169" d="M0 0h18v12H0z" />
+            <path stroke="#FFF" stroke-width="3" d="m0 0 18 12M18 0 0 12" />
+            <path stroke="#C8102E" stroke-width="1" d="m0 0 18 12M18 0 0 12" />
+            <path stroke="#FFF" stroke-width="5" d="M9 0v12M0 6h18" />
+            <path stroke="#C8102E" stroke-width="3" d="M9 0v12M0 6h18" />
+        </svg>
+    </a>
 </nav>
 
 @code {

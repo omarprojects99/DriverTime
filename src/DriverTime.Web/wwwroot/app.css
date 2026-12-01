@@ -828,6 +828,7 @@
     .landing-nav .brand {
         margin-inline-end: auto;
     }
+
 }
 
 .language-switcher {
@@ -840,8 +841,35 @@
 }
 
 .language-switcher a {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.3rem;
+    line-height: 1;
     color: inherit;
     text-decoration: none;
+}
+
+.language-flag {
+    display: inline-block;
+    width: 14px;
+    height: 9px;
+    min-width: 14px;
+    max-width: 14px;
+    min-height: 9px;
+    max-height: 9px;
+    flex: none;
+    align-self: center;
+    border: 1px solid rgb(107 114 128 / 35%);
+    border-radius: 2px;
+}
+
+.language-german .language-flag {
+    order: -1;
+}
+
+.language-english .language-flag {
+    order: 1;
 }
 
 .language-switcher a[aria-current="true"] {
