@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Playwright;
 using Xunit;
 
 namespace DriverTime.Tests;
@@ -28,6 +29,21 @@ public sealed class LoginCookieFlowTests
     public async Task LoginFormPostsWithAntiforgeryAndIssuesManagerCookie()
     {
         await using var host = await LoginTestHost.StartAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Channel = "chrome",
+            Headless = true
+        });
+        var page = await browser.NewPageAsync();
+        var browserResponse = await page.GotoAsync($"{host.Address}/Account/Login");
+        Assert.Equal(200, browserResponse?.Status);
+        Assert.Equal("Log in - DriverTime", await page.TitleAsync());
+        await page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome back" }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        Assert.Equal("Log in - DriverTime", await page.TitleAsync());
+        Assert.Equal(0, await page.GetByText("That route went off course", new PageGetByTextOptions { Exact = true }).CountAsync());
+
         var directory = Path.Combine(Path.GetTempPath(), $"drivertime-login-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         try
@@ -55,7 +71,6 @@ public sealed class LoginCookieFlowTests
                 "-o", responseBody, "-w", "%{http_code}",
                 "-X", "POST",
                 "--data-urlencode", $"__RequestVerificationToken={WebUtility.HtmlDecode(tokenMatch.Groups[1].Value)}",
-                "--data-urlencode", "_handler=login",
                 "--data-urlencode", "Input.Email=manager@example.test",
                 "--data-urlencode", "Input.Password=fake-test-only",
                 $"{host.Address}/Account/Login");
@@ -141,6 +156,7 @@ public sealed class LoginCookieFlowTests
             builder.Services.AddScoped<SignInManager<ApplicationUser>, FakeSignInManager>();
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddAuthorization();
+            builder.Services.AddRazorPages();
             builder.Services
                 .AddAuthentication(options => options.DefaultScheme = IdentityConstants.ApplicationScheme)
                 .AddIdentityCookies();
@@ -166,6 +182,7 @@ public sealed class LoginCookieFlowTests
             app.UseAntiforgery();
             app.MapGet("/_framework/blazor.web.js", () =>
                 Results.Content(string.Empty, "text/javascript"));
+            app.MapRazorPages();
             app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
             await app.StartAsync();
 
