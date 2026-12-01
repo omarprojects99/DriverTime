@@ -6,6 +6,8 @@ using DriverTime.Web;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -96,6 +98,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseAuthentication();
+app.UseMiddleware<RoleHomeRedirectMiddleware>();
 app.UseAuthorization();
 app.UseAntiforgery();
 
@@ -104,9 +107,17 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
 
 app.MapRazorPages();
 
-app.MapRazorComponents<App>()
+var componentEndpoints = app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .RequireAuthorization();
+componentEndpoints.Add(endpointBuilder =>
+{
+    if (endpointBuilder is RouteEndpointBuilder routeEndpoint &&
+        routeEndpoint.RoutePattern.RawText == "/")
+    {
+        endpointBuilder.Metadata.Add(new AllowAnonymousAttribute());
+    }
+});
 
 app.MapPost(
         "/Account/Logout/Submit",

@@ -1,81 +1,66 @@
 @page "/"
-@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
 
-<PageTitle>DriverTime</PageTitle>
+<PageTitle>DriverTime | Delivery operations, made simple</PageTitle>
 
-<AuthorizeView>
-    <Authorized>
-        <p>Taking you to your dashboard…</p>
-    </Authorized>
-    <NotAuthorized>
-        <main class="landing-page">
-            <header class="landing-nav">
-                <a class="brand" href="/">
-                    <img src="/images/drivertime-mark.svg" alt="" />
-                    <span>DriverTime</span>
-                </a>
-                <a class="button button-secondary" href="/Account/Login">Log in</a>
-            </header>
-            <section class="landing-hero">
-                <span class="eyebrow hero-eyebrow">DELIVERY OPERATIONS, MADE SIMPLE</span>
-                <h1>Know where your drivers are.<br /><span>Know when they're back.</span></h1>
-                <p>Give your kitchen the visibility to prepare the next order at exactly the right time.</p>
-                <a class="button button-primary hero-cta" href="/Account/Login">Get started <span aria-hidden="true">→</span></a>
-                <div class="hero-visual" aria-hidden="true">
-                    <div class="hero-map-grid"></div>
-                    <div class="hero-route"></div>
-                    <span class="hero-map-pin hero-pin-one"><Icon Name="store" Size="21" /></span>
-                    <span class="hero-map-pin hero-pin-two"><Icon Name="clock" Size="20" /></span>
-                    <div class="hero-map-card">
-                        <span class="live-indicator"></span>
-                        <span><strong>Driver on route</strong><small>Back in about 12 min</small></span>
-                        <StatusBadge Tone="live">Live</StatusBadge>
-                    </div>
-                </div>
-            </section>
-            <section class="feature-grid" aria-label="DriverTime features">
-                <article class="feature-card">
-                    <span class="feature-icon"><Icon Name="pin" /></span>
-                    <h2>Live driver visibility</h2>
-                    <p>Follow delivery progress on a live map while drivers are on an active delivery.</p>
-                </article>
-                <article class="feature-card">
-                    <span class="feature-icon feature-icon-teal"><Icon Name="clock" /></span>
-                    <h2>Smarter return estimates</h2>
-                    <p>See arrival and return estimates so the team can plan the next order confidently.</p>
-                </article>
-                <article class="feature-card">
-                    <span class="feature-icon feature-icon-amber"><Icon Name="orders" /></span>
-                    <h2>Timely kitchen alerts</h2>
-                    <p>Know when it is time to start preparing the next order before a driver returns.</p>
-                </article>
-            </section>
-        </main>
-    </NotAuthorized>
-</AuthorizeView>
+<HeadContent>
+    <meta name="description" content="Track delivery drivers live, estimate when they will return, and help your kitchen start the next order at the right time." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="DriverTime | Delivery operations, made simple" />
+    <meta property="og:description" content="Live driver visibility, smarter return estimates, and timely kitchen alerts for restaurants." />
+    <meta property="og:image" content="@OpenGraphImageUrl" />
+    <meta property="og:image:alt" content="DriverTime delivery operations map and return-time estimate" />
+</HeadContent>
+
+<main class="landing-page">
+    <header class="landing-nav">
+        <a class="brand" href="/" aria-label="DriverTime home">
+            <img src="/images/drivertime-mark.svg" alt="" />
+            <span>DriverTime</span>
+        </a>
+        <a class="button button-secondary" href="/Account/Login">Log in</a>
+    </header>
+    <section class="landing-hero">
+        <span class="eyebrow hero-eyebrow">DELIVERY OPERATIONS, MADE SIMPLE</span>
+        <h1>Know where your drivers are.<br /><span>Know when they're back.</span></h1>
+        <p>Give your kitchen the visibility to prepare the next order at exactly the right time.</p>
+        <a class="button button-primary hero-cta" href="/Account/Login">Log in <span aria-hidden="true">→</span></a>
+        <div class="hero-visual" aria-hidden="true">
+            <div class="hero-map-grid"></div>
+            <div class="hero-route"></div>
+            <span class="hero-map-pin hero-pin-one"><Icon Name="store" Size="21" /></span>
+            <span class="hero-map-pin hero-pin-two"><Icon Name="clock" Size="20" /></span>
+            <div class="hero-map-card">
+                <span class="live-indicator"></span>
+                <span><strong>Driver on route</strong><small>Back in about 12 min</small></span>
+                <StatusBadge Tone="live">Live</StatusBadge>
+            </div>
+        </div>
+    </section>
+    <section class="feature-grid" aria-label="DriverTime features">
+        <article class="feature-card">
+            <span class="feature-icon"><Icon Name="pin" /></span>
+            <h2>Live driver visibility</h2>
+            <p>Follow delivery progress on a live map while drivers are on an active delivery.</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-icon feature-icon-teal"><Icon Name="clock" /></span>
+            <h2>Smarter return estimates</h2>
+            <p>See arrival and return estimates so the team can plan the next order confidently.</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-icon feature-icon-amber"><Icon Name="orders" /></span>
+            <h2>Timely kitchen alerts</h2>
+            <p>Know when it is time to start preparing the next order before a driver returns.</p>
+        </article>
+    </section>
+    <footer class="landing-footer">
+        <span>DriverTime</span>
+        <span>Built by Omar</span>
+    </footer>
+</main>
 
 @code {
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-        {
-            return;
-        }
-
-        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var user = authenticationState.User;
-        if (user.Identity?.IsAuthenticated != true)
-        {
-            return;
-        }
-
-        var destination = user.IsInRole(AppRoles.Manager)
-            ? "/manager"
-            : user.IsInRole(AppRoles.Driver)
-                ? "/driver"
-                : "/Account/AccessDenied";
-
-        NavigationManager.NavigateTo(destination, forceLoad: true);
-    }
+    private string OpenGraphImageUrl =>
+        new Uri(new Uri(NavigationManager.BaseUri), "images/drivertime-preview.svg").AbsoluteUri;
 }

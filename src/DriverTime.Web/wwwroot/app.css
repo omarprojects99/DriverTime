@@ -975,6 +975,15 @@
     background: var(--color-warning-soft);
 }
 
+.landing-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 0 1.5rem;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+}
+
 .login-page {
     display: grid;
     min-height: 100vh;
