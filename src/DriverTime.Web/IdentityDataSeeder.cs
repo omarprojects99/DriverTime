@@ -19,14 +19,49 @@ internal static class IdentityDataSeeder
         IConfiguration configuration,
         IHostEnvironment environment)
     {
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("IdentityDataSeeder");
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await SeedOnceAsync(services, configuration, environment);
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(
+                    "Startup database initialization failed ({FailureCategory}) on attempt {Attempt}.",
+                    exception.GetType().Name,
+                    attempt);
+                if (!DatabaseRetry.IsTransient(exception) || attempt >= 5)
+                {
+                    throw new InvalidOperationException(
+                        "Startup database initialization failed. Verify database availability and deployment configuration.");
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(2));
+            }
+        }
+    }
+
+    private static async Task SeedOnceAsync(
+        IServiceProvider services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
+    {
         await using var scope = services.CreateAsyncScope();
         var serviceProvider = scope.ServiceProvider;
-        var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>()
             .CreateLogger("IdentityDataSeeder");
-
+        var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         await EnsureRoleAsync(roleManager, AppRoles.Manager);
         await EnsureRoleAsync(roleManager, AppRoles.Driver);
+
+        if (environment.IsProduction())
+        {
+            await BootstrapManagerAsync(serviceProvider);
+            return;
+        }
 
         if (!environment.IsDevelopment())
         {
@@ -77,6 +112,55 @@ internal static class IdentityDataSeeder
             });
             await dbContext.SaveChangesAsync();
         }
+    }
+
+    private static async Task BootstrapManagerAsync(IServiceProvider services)
+    {
+        var email = Environment.GetEnvironmentVariable("Bootstrap__ManagerEmail");
+        var password = Environment.GetEnvironmentVariable("Bootstrap__ManagerPassword");
+        var restaurantName = Environment.GetEnvironmentVariable("Bootstrap__RestaurantName");
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password) ||
+            string.IsNullOrWhiteSpace(restaurantName))
+        {
+            return;
+        }
+
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+        if ((await userManager.GetUsersInRoleAsync(AppRoles.Manager)).Count > 0)
+        {
+            return;
+        }
+
+        var dbContext = services.GetRequiredService<AppDbContext>();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        var existingUser = await userManager.FindByEmailAsync(email.Trim());
+        if (existingUser is not null)
+        {
+            throw new InvalidOperationException(
+                "The configured bootstrap manager email already belongs to a non-manager account.");
+        }
+
+        var restaurant = new Restaurant
+        {
+            Id = Guid.NewGuid(),
+            Name = restaurantName.Trim()
+        };
+        dbContext.Restaurants.Add(restaurant);
+        await dbContext.SaveChangesAsync();
+
+        var manager = new ApplicationUser
+        {
+            UserName = email.Trim(),
+            Email = email.Trim(),
+            EmailConfirmed = true,
+            RestaurantId = restaurant.Id
+        };
+        var createResult = await userManager.CreateAsync(manager, password);
+        EnsureSucceeded(createResult, "creating the bootstrap manager");
+        var roleResult = await userManager.AddToRoleAsync(manager, AppRoles.Manager);
+        EnsureSucceeded(roleResult, "assigning the bootstrap manager role");
+        await transaction.CommitAsync();
     }
 
     private static async Task EnsureRoleAsync(

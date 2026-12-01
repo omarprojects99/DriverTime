@@ -1,0 +1,17 @@
+.git
+.gitignore
+.vs
+.vscode
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/secrets.json
+**/appsettings*.json
+.env
+.env.*
+*.user
+*.suo
+*.pfx
+*.pem
+*.key

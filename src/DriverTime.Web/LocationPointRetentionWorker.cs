@@ -11,6 +11,7 @@ public sealed class LocationPointRetentionWorker(
     ILogger<LocationPointRetentionWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan RunInterval = TimeSpan.FromDays(1);
+    private static readonly TimeSpan FailureRetryInterval = TimeSpan.FromSeconds(30);
     private readonly int _retentionDays = configuration.GetValue<int?>("Retention:LocationPointDays") ?? 30;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -22,8 +23,38 @@ public sealed class LocationPointRetentionWorker(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            await DeleteExpiredPointsAsync(stoppingToken);
-            await Task.Delay(RunInterval, timeProvider, stoppingToken);
+            var runSucceeded = false;
+            try
+            {
+                await DatabaseRetry.ExecuteAsync(
+                    DeleteExpiredPointsAsync,
+                    logger,
+                    "Location retention run",
+                    stoppingToken);
+                runSucceeded = true;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(
+                    "Location retention run failed ({FailureCategory}).",
+                    exception.GetType().Name);
+            }
+
+            try
+            {
+                await Task.Delay(
+                    runSucceeded ? RunInterval : FailureRetryInterval,
+                    timeProvider,
+                    stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
         }
     }
 

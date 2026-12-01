@@ -17,9 +17,16 @@ public sealed class DeliveryEtaWorker(
         {
             try
             {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                var processor = scope.ServiceProvider.GetRequiredService<DeliveryEtaProcessor>();
-                await processor.ProcessAsync(stoppingToken);
+                await DatabaseRetry.ExecuteAsync(
+                    async cancellationToken =>
+                    {
+                        await using var scope = scopeFactory.CreateAsyncScope();
+                        var processor = scope.ServiceProvider.GetRequiredService<DeliveryEtaProcessor>();
+                        await processor.ProcessAsync(cancellationToken);
+                    },
+                    logger,
+                    "Delivery ETA run",
+                    stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -27,9 +34,7 @@ public sealed class DeliveryEtaWorker(
             }
             catch (Exception exception)
             {
-                logger.LogError(
-                    "Delivery ETA run failed ({FailureCategory}).",
-                    exception.GetType().Name);
+                logger.LogError("Delivery ETA run failed ({FailureCategory}).", exception.GetType().Name);
             }
         }
     }

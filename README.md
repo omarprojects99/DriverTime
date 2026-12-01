@@ -26,11 +26,15 @@ The client calls `openrouteservice/v2/directions/driving-car` for routes, `pelia
 
 The interface uses locally served CSS, JavaScript, and SVG assets. The inline icon artwork in the shared `Icon` component is based on Lucide icons, distributed under the ISC License. See [Lucide's license](https://lucide.dev/license) for the license text.
 
-Before running this version against a database, apply the new delivery ETA columns:
+Before running this version against a database, apply pending migrations:
 
 ```powershell
 dotnet ef database update --project src/DriverTime.Infrastructure/DriverTime.Infrastructure.csproj --startup-project src/DriverTime.Web/DriverTime.Web.csproj
 ```
+
+## Deployment
+
+Render and Neon deployment instructions, including production environment variables and applying migrations from your PC, are in [docs/DEPLOY.md](docs/DEPLOY.md). Production reads its connection string from `ConnectionStrings__DefaultConnection`; migrations are never applied automatically at startup.
 
 ## Build
 

@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: drivertime
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: OpenRouteService__ApiKey
+        sync: false
+      - key: OpenRouteService__BaseUrl
+        value: https://api.heigit.org
+      - key: Geocoding__CountryCode
+        value: DE
+      - key: Bootstrap__ManagerEmail
+        sync: false
+      - key: Bootstrap__ManagerPassword
+        sync: false
+      - key: Bootstrap__RestaurantName
+        sync: false
