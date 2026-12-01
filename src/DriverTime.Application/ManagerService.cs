@@ -27,7 +27,7 @@ public sealed class ManagerService(
         ValidateEmail(email);
         if (string.IsNullOrWhiteSpace(request.InitialPassword))
         {
-            throw new ArgumentException("An initial password is required.", nameof(request));
+            throw new ApplicationValidationException(ApplicationErrorCode.InitialPasswordRequired, nameof(request));
         }
 
         return await repository.CreateDriverAsync(
@@ -212,9 +212,9 @@ public sealed class ManagerService(
         ValidateCoordinates(request.Latitude, request.Longitude);
         if (request.NextOrderPrepMinutes is < 1 or > 60)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(request),
-                "Next-order prep minutes must be between 1 and 60.");
+            throw new ApplicationRangeException(
+                ApplicationErrorCode.PreparationMinutesOutOfRange,
+                nameof(request));
         }
 
         var restaurant = await repository.FindRestaurantAsync(restaurantId, cancellationToken)
@@ -231,11 +231,11 @@ public sealed class ManagerService(
         var user = await currentUser.GetCurrentUserAsync();
         if (!string.Equals(user.Role, AppRoles.Manager, StringComparison.Ordinal))
         {
-            throw new UnauthorizedAccessException("Manager access is required.");
+            throw new ApplicationAuthorizationException(ApplicationErrorCode.ManagerRoleRequired);
         }
 
         return user.RestaurantId
-            ?? throw new UnauthorizedAccessException("The signed-in manager has no restaurant assigned.");
+            ?? throw new ApplicationAuthorizationException(ApplicationErrorCode.ManagerRestaurantAssignmentMissing);
     }
 
     private async Task<Order> RequireOrderAsync(
@@ -252,7 +252,7 @@ public sealed class ManagerService(
     {
         if (await repository.FindActiveDriverAsync(restaurantId, driverId, cancellationToken) is null)
         {
-            throw new InvalidOperationException("The selected driver is not active in this restaurant.");
+            throw new ApplicationRuleException(ApplicationErrorCode.SelectedDriverInactive);
         }
     }
 
@@ -292,7 +292,7 @@ public sealed class ManagerService(
         RequiredText(address, "Order address", 500);
         if (notes?.Length > 2000)
         {
-            throw new ArgumentException("Order notes cannot exceed 2000 characters.", nameof(notes));
+            throw new ApplicationValidationException(ApplicationErrorCode.OrderNotesTooLong, nameof(notes));
         }
 
         ValidateOptionalCoordinates(latitude, longitude);
@@ -302,7 +302,7 @@ public sealed class ManagerService(
     {
         if (latitude.HasValue != longitude.HasValue)
         {
-            throw new ArgumentException("Enter both latitude and longitude, or leave both blank.");
+            throw new ApplicationValidationException(ApplicationErrorCode.BothCoordinatesRequired);
         }
 
         if (latitude is double lat && longitude is double lon)
@@ -315,12 +315,12 @@ public sealed class ManagerService(
     {
         if (!double.IsFinite(latitude) || latitude is < -90 or > 90)
         {
-            throw new ArgumentOutOfRangeException(nameof(latitude), "Latitude must be between -90 and 90.");
+            throw new ApplicationRangeException(ApplicationErrorCode.LatitudeOutOfRange, nameof(latitude));
         }
 
         if (!double.IsFinite(longitude) || longitude is < -180 or > 180)
         {
-            throw new ArgumentOutOfRangeException(nameof(longitude), "Longitude must be between -180 and 180.");
+            throw new ApplicationRangeException(ApplicationErrorCode.LongitudeOutOfRange, nameof(longitude));
         }
     }
 
@@ -329,12 +329,12 @@ public sealed class ManagerService(
         var normalized = value?.Trim();
         if (string.IsNullOrWhiteSpace(normalized))
         {
-            throw new ArgumentException($"{field} is required.");
+            throw new ApplicationValidationException(ApplicationErrorCode.RequiredField, null, field);
         }
 
         if (normalized.Length > maxLength)
         {
-            throw new ArgumentException($"{field} cannot exceed {maxLength} characters.");
+            throw new ApplicationValidationException(ApplicationErrorCode.FieldTooLong, null, field, maxLength);
         }
 
         return normalized;
@@ -349,15 +349,15 @@ public sealed class ManagerService(
         {
             if (!string.Equals(new MailAddress(email).Address, email, StringComparison.OrdinalIgnoreCase))
             {
-                throw new ArgumentException("Enter a valid email address.", nameof(email));
+                throw new ApplicationValidationException(ApplicationErrorCode.InvalidEmailAddress, nameof(email));
             }
         }
-        catch (FormatException exception)
+        catch (FormatException)
         {
-            throw new ArgumentException("Enter a valid email address.", nameof(email), exception);
+            throw new ApplicationValidationException(ApplicationErrorCode.InvalidEmailAddress, nameof(email));
         }
     }
 
     private static KeyNotFoundException NotFound(string entity) =>
-        new($"{entity} was not found for this restaurant.");
+        new ApplicationNotFoundException(ApplicationErrorCode.EntityNotFound, entity);
 }

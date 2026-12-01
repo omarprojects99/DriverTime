@@ -1,0 +1,27 @@
+@inherits InputBase<double?>
+
+<input id="@Id" class="@CssClass" type="text" inputmode="decimal"
+       name="@NameAttributeValue" value="@CurrentValueAsString" @onchange="OnChange"
+       aria-invalid="@(EditContext.GetValidationMessages(FieldIdentifier).Any() ? "true" : "false")" />
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    protected override string? FormatValueAsString(double? value) =>
+        value?.ToString("G", CultureInfo.InvariantCulture);
+
+    protected override bool TryParseValueFromString(
+        string? value,
+        out double? result,
+        out string validationErrorMessage)
+    {
+        var valid = CoordinateTextParser.TryParse(value, out result);
+        validationErrorMessage = valid
+            ? string.Empty
+            : T["Enter coordinates using a dot as the decimal separator."].Value;
+        return valid;
+    }
+
+    private void OnChange(ChangeEventArgs args) =>
+        CurrentValueAsString = args.Value?.ToString();
+}

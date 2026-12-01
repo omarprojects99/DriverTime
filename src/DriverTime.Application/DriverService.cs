@@ -41,7 +41,7 @@ public sealed class DriverService(
         var (driver, restaurantId) = await GetCurrentDriverAsync(cancellationToken);
         if (await repository.FindOpenDeliveryAsync(restaurantId, driver.Id, cancellationToken) is not null)
         {
-            throw new InvalidOperationException("Finish or cancel the current delivery before starting another.");
+            throw new ApplicationRuleException(ApplicationErrorCode.DriverMustFinishCurrentDelivery);
         }
 
         var order = await repository.FindAssignedOrderAsync(
@@ -49,7 +49,7 @@ public sealed class DriverService(
             driver.Id,
             orderId,
             cancellationToken)
-            ?? throw NotFound("Order");
+            ?? throw new ApplicationNotFoundException(ApplicationErrorCode.AssignedOrderNotFound);
 
         var previousStatus = order.Status;
         driver.StartDelivery();
@@ -113,7 +113,7 @@ public sealed class DriverService(
         var state = await RequireOpenDeliveryAsync(driver, restaurantId, cancellationToken);
         if (state.DeliveryOrder.PreviousOrderStatus is not OrderStatus previousStatus)
         {
-            throw new InvalidOperationException("The order's previous status is unavailable; the delivery cannot be cancelled.");
+            throw new ApplicationRuleException(ApplicationErrorCode.PreviousOrderStatusUnavailable);
         }
 
         state.Delivery.Cancel();
@@ -132,15 +132,15 @@ public sealed class DriverService(
         ValidateCoordinates(latitude, longitude);
         if (timestampUtc.Offset != TimeSpan.Zero)
         {
-            throw new ArgumentException("The location timestamp must be UTC.", nameof(timestampUtc));
+            throw new ApplicationValidationException(ApplicationErrorCode.LocationTimestampMustBeUtc, nameof(timestampUtc));
         }
 
         var nowUtc = timeProvider.GetUtcNow();
         if (timestampUtc > nowUtc.AddMinutes(2) || timestampUtc < nowUtc.AddMinutes(-10))
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(timestampUtc),
-                "The location timestamp must be within 10 minutes in the past and 2 minutes in the future.");
+            throw new ApplicationRangeException(
+                ApplicationErrorCode.LocationTimestampOutOfRange,
+                nameof(timestampUtc));
         }
 
         var (driver, restaurantId) = await GetCurrentDriverAsync(cancellationToken);
@@ -148,7 +148,7 @@ public sealed class DriverService(
             restaurantId,
             driver.Id,
             cancellationToken)
-            ?? throw new InvalidOperationException("Location can only be recorded during an active delivery.");
+            ?? throw new ApplicationRuleException(ApplicationErrorCode.LocationOnlyDuringActiveDelivery);
         var locationPoint = new LocationPoint
         {
             Id = Guid.NewGuid(),
@@ -200,19 +200,19 @@ public sealed class DriverService(
         var user = await currentUser.GetCurrentUserAsync();
         if (!string.Equals(user.Role, AppRoles.Driver, StringComparison.Ordinal))
         {
-            throw new UnauthorizedAccessException("Driver access is required.");
+            throw new ApplicationAuthorizationException(ApplicationErrorCode.DriverRoleRequired);
         }
 
         if (string.IsNullOrWhiteSpace(user.UserId) || user.RestaurantId is not Guid restaurantId)
         {
-            throw new UnauthorizedAccessException("The signed-in driver has no valid restaurant assignment.");
+            throw new ApplicationAuthorizationException(ApplicationErrorCode.DriverRestaurantAssignmentMissing);
         }
 
         var driver = await repository.FindDriverAsync(user.UserId, restaurantId, cancellationToken)
-            ?? throw new UnauthorizedAccessException("The signed-in user is not a driver in this restaurant.");
+            ?? throw new ApplicationAuthorizationException(ApplicationErrorCode.UserIsNotRestaurantDriver);
         if (!driver.IsActive)
         {
-            throw new UnauthorizedAccessException("This driver account is inactive.");
+            throw new ApplicationAuthorizationException(ApplicationErrorCode.DriverAccountInactive);
         }
 
         return (driver, restaurantId);
@@ -223,21 +223,19 @@ public sealed class DriverService(
         Guid restaurantId,
         CancellationToken cancellationToken) =>
         await repository.FindOpenDeliveryAsync(restaurantId, driver.Id, cancellationToken)
-        ?? throw new InvalidOperationException("There is no active delivery.");
+        ?? throw new ApplicationRuleException(ApplicationErrorCode.NoActiveDelivery);
 
     private static void ValidateCoordinates(double latitude, double longitude)
     {
         if (!double.IsFinite(latitude) || latitude is < -90 or > 90)
         {
-            throw new ArgumentOutOfRangeException(nameof(latitude), "Latitude must be between -90 and 90.");
+            throw new ApplicationRangeException(ApplicationErrorCode.LatitudeOutOfRange, nameof(latitude));
         }
 
         if (!double.IsFinite(longitude) || longitude is < -180 or > 180)
         {
-            throw new ArgumentOutOfRangeException(nameof(longitude), "Longitude must be between -180 and 180.");
+            throw new ApplicationRangeException(ApplicationErrorCode.LongitudeOutOfRange, nameof(longitude));
         }
     }
 
-    private static KeyNotFoundException NotFound(string entity) =>
-        new($"{entity} was not found or is not assigned to this driver.");
 }

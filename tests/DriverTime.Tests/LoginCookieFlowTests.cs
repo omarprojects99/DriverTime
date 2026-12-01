@@ -154,6 +154,14 @@ public sealed class LoginCookieFlowTests
             builder.Services.AddScoped<SignInManager<ApplicationUser>, FakeSignInManager>();
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddAuthorization();
+            builder.Services.AddLocalization();
+            builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptions>(options =>
+            {
+                var english = new System.Globalization.CultureInfo("en");
+                options.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(english);
+                options.SupportedCultures = [english];
+                options.SupportedUICultures = [english];
+            });
             builder.Services.AddRazorPages();
             builder.Services
                 .AddAuthentication(options => options.DefaultScheme = IdentityConstants.ApplicationScheme)
@@ -175,6 +183,7 @@ public sealed class LoginCookieFlowTests
 
             var app = builder.Build();
             app.UseStaticFiles();
+            app.UseRequestLocalization();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseAntiforgery();

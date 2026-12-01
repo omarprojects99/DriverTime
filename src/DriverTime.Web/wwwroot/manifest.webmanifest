@@ -1,7 +1,8 @@
 {
   "name": "DriverTime",
   "short_name": "DriverTime",
-  "description": "Delivery visibility and return-time coordination for restaurant teams.",
+  "lang": "de",
+  "description": "Live-Standorte, Rückkehrzeiten und Küchenhinweise für Restaurantteams.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F6F7FB",

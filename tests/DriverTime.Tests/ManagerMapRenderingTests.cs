@@ -293,6 +293,14 @@ public sealed class ManagerMapRenderingTests
                     TestManagerAuthenticationHandler.SchemeName,
                     _ => { });
             builder.Services.AddAuthorization();
+            builder.Services.AddLocalization();
+            builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptions>(options =>
+            {
+                var english = new System.Globalization.CultureInfo("en");
+                options.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(english);
+                options.SupportedCultures = [english];
+                options.SupportedUICultures = [english];
+            });
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.Services.AddSingleton(TimeProvider.System);
@@ -310,6 +318,7 @@ public sealed class ManagerMapRenderingTests
 
             var app = builder.Build();
             app.UseStaticFiles();
+            app.UseRequestLocalization();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseAntiforgery();

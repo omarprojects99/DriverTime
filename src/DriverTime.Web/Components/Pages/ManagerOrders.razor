@@ -6,11 +6,11 @@
 @using DriverTime.Domain
 @inject IManagerService ManagerService
 
-<PageTitle>Orders</PageTitle>
+<PageTitle>@T["Orders"]</PageTitle>
 
-<PageHeader Title="Orders" Subtitle="Create, assign and track today's delivery orders">
+<PageHeader Title="@T["Orders"]" Subtitle="@T["Create, assign and track today's delivery orders"]">
     <Actions>
-        <a class="button button-primary" href="#order-form"><Icon Name="plus" /> New order</a>
+        <a class="button button-primary" href="#order-form"><Icon Name="plus" /> @T["New order"]</a>
     </Actions>
 </PageHeader>
 
@@ -26,15 +26,15 @@
 <section class="message-card form-card" id="order-form">
     <div class="card-heading">
         <div>
-            <h2>@(editingOrderId.HasValue ? "Edit order" : "Create order")</h2>
-            <p>Delivery details and destination location</p>
+            <h2>@(editingOrderId.HasValue ? T["Edit order"] : T["Create order"])</h2>
+            <p>@T["Delivery details and destination location"]</p>
         </div>
     </div>
     <EditForm Model="orderForm" OnValidSubmit="SaveOrderAsync" FormName="manager-order">
         <DataAnnotationsValidator />
         <ValidationSummary />
 
-        <label for="order-address">Delivery address</label>
+        <label for="order-address">@T["Delivery address"]</label>
         <div class="autocomplete-field">
             <input id="order-address"
                        value="@orderForm.Address"
@@ -50,11 +50,11 @@
         <ValidationMessage For="() => orderForm.Address" />
         @if (addressLocationFound)
         {
-            <p class="location-found" role="status">Location found</p>
+            <p class="location-found" role="status">@T["Location found"]</p>
         }
         @if (suggestionsLoading)
         {
-            <p class="suggestion-status" role="status">Searching addresses...</p>
+            <p class="suggestion-status" role="status">@T["Searching addresses..."]</p>
         }
         @if (!string.IsNullOrWhiteSpace(suggestionError))
         {
@@ -62,7 +62,7 @@
         }
         @if (suggestions.Count > 0)
         {
-            <ul id="address-suggestions" class="address-suggestions" role="listbox" aria-label="Address suggestions">
+            <ul id="address-suggestions" class="address-suggestions" role="listbox" aria-label="@T["Address suggestions"]">
                 @for (var index = 0; index < suggestions.Count; index++)
                 {
                     var suggestion = suggestions[index];
@@ -75,28 +75,28 @@
                     </li>
                 }
             </ul>
-            <p class="powered-by">Powered by OpenRouteService</p>
+            <p class="powered-by">@T["Powered by OpenRouteService"]</p>
         }
 
-        <label for="order-notes">Notes (optional)</label>
+        <label for="order-notes">@T["Notes (optional)"]</label>
         <InputTextArea id="order-notes" @bind-Value="orderForm.Notes" />
 
         <div class="form-grid">
             <div>
-                <label for="order-latitude">Latitude (optional)</label>
-                <InputNumber id="order-latitude" @bind-Value="orderForm.Latitude" />
+                <label for="order-latitude">@T["Latitude (optional)"]</label>
+                <InvariantCoordinateInput id="order-latitude" @bind-Value="orderForm.Latitude" />
             </div>
             <div>
-                <label for="order-longitude">Longitude (optional)</label>
-                <InputNumber id="order-longitude" @bind-Value="orderForm.Longitude" />
+                <label for="order-longitude">@T["Longitude (optional)"]</label>
+                <InvariantCoordinateInput id="order-longitude" @bind-Value="orderForm.Longitude" />
             </div>
         </div>
 
         @if (editingOrderId is null)
         {
-            <label for="new-order-driver">Assign active driver (optional)</label>
+            <label for="new-order-driver">@T["Assign active driver (optional)"]</label>
             <InputSelect id="new-order-driver" @bind-Value="orderForm.AssignedDriverId">
-                <option value="">Unassigned</option>
+                <option value="">@T["Unassigned"]</option>
                 @foreach (var driver in activeDrivers)
                 {
                     <option value="@driver.Id">@driver.Name</option>
@@ -105,10 +105,10 @@
         }
 
         <div class="form-actions">
-            <button class="button button-primary" type="submit">@(editingOrderId.HasValue ? "Save changes" : "Create order")</button>
+            <button class="button button-primary" type="submit">@(editingOrderId.HasValue ? T["Save changes"] : T["Create order"])</button>
         @if (editingOrderId.HasValue)
         {
-            <button class="button button-secondary" type="button" @onclick="CancelEdit">Cancel edit</button>
+            <button class="button button-secondary" type="button" @onclick="CancelEdit">@T["Cancel edit"]</button>
         }
         </div>
     </EditForm>
@@ -118,17 +118,17 @@
     <div class="orders-toolbar">
         <div class="section-heading">
             <div>
-                <h2>Today's orders</h2>
-                <p>Orders shown in UTC time</p>
+                <h2>@T["Today's orders"]</h2>
+                <p>@T["Orders shown in Europe/Berlin time"]</p>
             </div>
         </div>
         <div class="filter-row">
-            <label for="status-filter">Filter by status</label>
+            <label for="status-filter">@T["Filter by status"]</label>
             <InputSelect id="status-filter" @bind-Value="statusFilter" @bind-Value:after="LoadOrdersAsync">
-        <option value="">All statuses</option>
+        <option value="">@T["All statuses"]</option>
         @foreach (var status in Enum.GetValues<OrderStatus>())
         {
-            <option value="@status">@status</option>
+            <option value="@status">@OrderStatusText(status)</option>
         }
             </InputSelect>
         </div>
@@ -136,43 +136,43 @@
 
 @if (orderRows.Count == 0)
 {
-    <EmptyState IconName="orders" Title="No orders found"
-                Description="Try another status filter or create a new order." />
+    <EmptyState IconName="orders" Title="@T["No orders found"]"
+                Description="@T["Try another status filter or create a new order."]" />
 }
 else
 {
     <ResponsiveTable CssClass="orders-table">
         <table class="responsive-table">
             <thead>
-                <tr><th>Created (UTC)</th><th>Address</th><th>Location</th><th>Notes</th><th>Status</th><th>Assigned driver</th><th>Actions</th></tr>
+                <tr><th>@T["Created (Europe/Berlin)"]</th><th>@T["Address"]</th><th>@T["Location"]</th><th>@T["Notes"]</th><th>@T["Status"]</th><th>@T["Assigned driver"]</th><th>@T["Actions"]</th></tr>
             </thead>
             <tbody>
                 @foreach (var row in orderRows)
                 {
                     <tr>
-                        <td>@row.Order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@FormatBerlinDateTime(row.Order.CreatedAtUtc)</td>
                         <td>@row.Order.Address</td>
-                        <td><StatusBadge Tone="@(row.Order.LocationFound ? "live" : "neutral")">@(row.Order.LocationFound ? "Location found" : "Not found")</StatusBadge></td>
+                        <td><StatusBadge Tone="@(row.Order.LocationFound ? "live" : "neutral")">@(row.Order.LocationFound ? T["Location found"] : T["Not found"])</StatusBadge></td>
                         <td>@(row.Order.Notes ?? "—")</td>
-                        <td><StatusBadge Tone="OrderStatusTone(row.Order.Status)">@row.Order.Status</StatusBadge></td>
+                        <td><StatusBadge Tone="OrderStatusTone(row.Order.Status)">@OrderStatusText(row.Order.Status)</StatusBadge></td>
                         <td>
-                            <InputSelect aria-label="Assigned driver" @bind-Value="row.SelectedDriverId">
-                                <option value="">Unassigned</option>
+                            <InputSelect aria-label="@T["Assigned driver"]" @bind-Value="row.SelectedDriverId">
+                                <option value="">@T["Unassigned"]</option>
                                 @foreach (var driver in activeDrivers)
                                 {
                                     <option value="@driver.Id">@driver.Name</option>
                                 }
                             </InputSelect>
-                            <button class="button button-secondary" type="button" @onclick="() => AssignDriverAsync(row)">Assign</button>
+                            <button class="button button-secondary" type="button" @onclick="() => AssignDriverAsync(row)">@T["Assign"]</button>
                         </td>
                         <td class="action-cell">
                             @if (row.Order.Status == OrderStatus.New)
                             {
-                                <button class="button button-secondary" type="button" @onclick="() => BeginEdit(row.Order)">Edit</button>
+                                <button class="button button-secondary" type="button" @onclick="() => BeginEdit(row.Order)">@T["Edit"]</button>
                             }
                             @if (row.Order.Status is not (OrderStatus.Cancelled or OrderStatus.Delivered or OrderStatus.OnDelivery))
                             {
-                                <button class="button button-secondary" type="button" @onclick="() => RequestOrderCancellation(row.Order)">Cancel order</button>
+                                <button class="button button-secondary" type="button" @onclick="() => RequestOrderCancellation(row.Order)">@T["Cancel order"]</button>
                             }
                         </td>
                     </tr>
@@ -181,13 +181,13 @@ else
         </table>
     </ResponsiveTable>
 }
-    <p class="table-footnote">Showing orders from 00:00 UTC through, but not including, 00:00 UTC tomorrow.</p>
+    <p class="table-footnote">@T["Showing orders from 00:00 through, but not including, 00:00 tomorrow in Europe/Berlin time."]</p>
 </section>
 
 <ConfirmDialog IsOpen="@(pendingCancellation is not null)"
-               Title="Cancel this order?"
-               Message="@($"Cancel the order for {pendingCancellation?.Address}? This cannot be undone.")"
-               ConfirmLabel="Cancel order"
+               Title="@T["Cancel this order?"]"
+               Message="@T["Cancel the order for {0}? This cannot be undone.", pendingCancellation?.Address ?? string.Empty]"
+               ConfirmLabel="@T["Cancel order"]"
                OnCancel="CancelOrderCancellation"
                OnConfirm="ConfirmOrderCancellationAsync" />
 
@@ -283,11 +283,11 @@ else
         }
         catch (UnauthorizedAccessException)
         {
-            suggestionError = "Address suggestions are unavailable for this account.";
+            suggestionError = T["Address suggestions are unavailable for this account."];
         }
         catch (KeyNotFoundException)
         {
-            suggestionError = "Restaurant settings are unavailable.";
+            suggestionError = T["Restaurant settings are unavailable."];
         }
         finally
         {
@@ -350,7 +350,7 @@ else
                     orderForm.Longitude));
                 if (result.LocationFound)
                 {
-                    message = "Order updated.";
+                    message = T["Order updated."];
                     CancelEdit();
                 }
                 else
@@ -369,7 +369,7 @@ else
                 ResetForm();
                 if (result.LocationFound)
                 {
-                    message = "Order created.";
+                    message = T["Order created."];
                 }
                 else
                 {
@@ -381,15 +381,15 @@ else
         }
         catch (ArgumentException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (InvalidOperationException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (KeyNotFoundException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -416,20 +416,20 @@ else
         try
         {
             await ManagerService.AssignOrderDriverAsync(row.Order.Id, row.SelectedDriverId);
-            message = "Order assignment updated.";
+            message = T["Order assignment updated."];
             await LoadOrdersAsync();
         }
         catch (ArgumentException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (InvalidOperationException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (KeyNotFoundException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -439,16 +439,16 @@ else
         try
         {
             await ManagerService.CancelOrderAsync(order.Id);
-            message = "Order cancelled.";
+            message = T["Order cancelled."];
             await LoadOrdersAsync();
         }
         catch (InvalidOperationException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (KeyNotFoundException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -486,25 +486,62 @@ else
         errorMessage = null;
     }
 
-    private static string GetGeocodingFailureMessage(OpenRouteServiceFailureCategory? category) =>
+    private string GetGeocodingFailureMessage(OpenRouteServiceFailureCategory? category) =>
         category switch
         {
             OpenRouteServiceFailureCategory.NotFound =>
-                "Address not found. Try street, number, postal code and city, or set the location manually.",
+                T["Address not found. Try street, number, postal code and city, or set the location manually."],
             OpenRouteServiceFailureCategory.KeyMissing =>
-                "Address lookup is not configured (missing routing key). Set the location manually.",
+                T["Address lookup is not configured (missing routing key). Set the location manually."],
             OpenRouteServiceFailureCategory.KeyRejected =>
-                "The routing key was rejected. Check the key in the server configuration.",
+                T["The routing key was rejected. Check the key in the server configuration."],
             OpenRouteServiceFailureCategory.RateLimited =>
-                "Too many address lookups right now. Try again in a minute or set the location manually.",
+                T["Too many address lookups right now. Try again in a minute or set the location manually."],
             OpenRouteServiceFailureCategory.Unavailable =>
-                "The address service is not reachable. Set the location manually.",
+                T["The address service is not reachable. Set the location manually."],
             OpenRouteServiceFailureCategory.InvalidResponse =>
-                "The address service returned an invalid response. Set the location manually.",
+                T["The address service returned an invalid response. Set the location manually."],
             OpenRouteServiceFailureCategory.EndpointRetired =>
-                "The address service endpoint has changed. Please update the application.",
-            _ => "Address lookup failed. Set the location manually."
+                T["The address service endpoint has changed. Please update the application."],
+            _ => T["Address lookup failed. Set the location manually."]
         };
+
+    private static readonly TimeZoneInfo BerlinTimeZone = FindBerlinTimeZone();
+
+    private static TimeZoneInfo FindBerlinTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
+        }
+    }
+
+    private static string FormatBerlinDateTime(DateTimeOffset utc) =>
+        TimeZoneInfo.ConvertTime(utc, BerlinTimeZone)
+            .ToString("d HH:mm", CultureInfo.CurrentCulture);
+
+    private string OrderStatusText(OrderStatus status) => status switch
+    {
+        OrderStatus.New => T["New"],
+        OrderStatus.Preparing => T["Preparing"],
+        OrderStatus.Ready => T["Ready"],
+        OrderStatus.OnDelivery => T["On delivery"],
+        OrderStatus.Delivered => T["Delivered"],
+        OrderStatus.Cancelled => T["Cancelled"],
+        _ => T["Unknown"]
+    };
+
+    private static string OrderStatusTone(OrderStatus status) => status switch
+    {
+        OrderStatus.OnDelivery => "info",
+        OrderStatus.Delivered => "live",
+        OrderStatus.Cancelled => "neutral",
+        _ => "warning"
+    };
 
     public void Dispose()
     {

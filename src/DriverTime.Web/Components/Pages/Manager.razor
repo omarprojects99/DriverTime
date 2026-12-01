@@ -11,26 +11,28 @@
 @inject TimeProvider TimeProvider
 @inject ILogger<Manager> Logger
 
-<PageTitle>Manager dashboard</PageTitle>
+<PageTitle>@T["Manager dashboard"]</PageTitle>
 
 <div class="manager-page">
-    <PageHeader Title="Operations overview" Subtitle="Live delivery status and return-time visibility">
+    <PageHeader Title="@T["Operations overview"]" Subtitle="@T["Live delivery status and return-time visibility"]">
         <Actions>
-            <a class="button button-secondary" href="/manager/orders"><Icon Name="orders" /> View orders</a>
+            <a class="button button-secondary" href="/manager/orders"><Icon Name="orders" /> @T["View orders"]</a>
         </Actions>
     </PageHeader>
 
-    <section class="dashboard-kpis" aria-label="Delivery overview">
-        <KpiCard Label="Active deliveries" Value="@drivers.Count(driver => driver.Status == DriverStatus.OnDelivery).ToString()"
-                 Hint="Currently on the road" />
-        <KpiCard Label="Drivers at restaurant" Value="—" Hint="Not included in active tracking" />
-        <KpiCard Label="Average time back" Value="@AverageTimeBackLabel()" Hint="Across current return estimates" />
-        <KpiCard Label="Alerts" Value="@alerts.Count.ToString()" Hint="Next-order reminders" />
+    <section class="dashboard-kpis" aria-label="@T["Delivery overview"]">
+        <KpiCard Label="@T["Active deliveries"]" Value="@drivers.Count(driver => driver.Status == DriverStatus.OnDelivery).ToString("N0", CultureInfo.CurrentCulture)"
+                 Hint="@T["Currently on the road"]" />
+        <KpiCard Label="@T["Drivers at restaurant"]" Value="—" Hint="@T["Not included in active tracking"]" />
+        <KpiCard Label="@T["Average time back"]" Value="@AverageTimeBackLabel()" Hint="@T["Across current return estimates"]" />
+        <KpiCard Label="@T["Alerts"]" Value="@alerts.Count.ToString("N0", CultureInfo.CurrentCulture)"
+                 Hint="@T["Next-order reminders"]" />
     </section>
 
     @foreach (var alert in alerts)
     {
-        <AlertBanner Message="@alert.Message" OnDismiss="() => DismissAlert(alert.DeliveryId)" />
+        <AlertBanner Message="@T["Driver {0} is back in about {1} min. Start preparing the next order.", alert.DriverName, alert.MinutesUntilReturn]"
+                      OnDismiss="() => DismissAlert(alert.DeliveryId)" />
     }
 
     <div class="dashboard-status-row">
@@ -38,11 +40,11 @@
             <span class="live-indicator" aria-hidden="true"></span>
             @if (connected)
             {
-                <span>Live updates connected</span>
+                <span>@T["Live updates connected"]</span>
             }
             else
             {
-                <span>Connection lost. Reconnect to resume live updates.</span>
+                <span>@T["Connection lost. Reconnect to resume live updates."]</span>
             }
         </span>
         @if (snapshot is not null)
@@ -61,29 +63,29 @@
     }
 
     <div class="manager-live-grid">
-        <section class="map-panel" aria-label="Live map">
+        <section class="map-panel" aria-label="@T["Live map"]">
             <div class="map-panel-heading">
                 <div>
-                    <h2>Live fleet map</h2>
-                    <p>Driver locations update as they move</p>
+                    <h2>@T["Live fleet map"]</h2>
+                    <p>@T["Driver locations update as they move"]</p>
                 </div>
-                <span class="map-live-chip"><span class="live-indicator"></span> Live</span>
+                <span class="map-live-chip"><span class="live-indicator"></span> @T["Live"]</span>
             </div>
             <div @key="MapContainerKey" id="manager-live-map" class="manager-live-map" @ref="mapElement"
-                 role="region" aria-label="Live driver map"></div>
+                 role="region" aria-label="@T["Live driver map"]"></div>
             <p class="map-status" role="status">@mapStatus</p>
         </section>
-        <section class="live-driver-list" aria-label="Drivers on delivery or returning">
+        <section class="live-driver-list" aria-label="@T["Drivers on delivery or returning"]">
             <div class="section-heading">
                 <div>
-                    <h2>Drivers on the move</h2>
-                    <p>@drivers.Count active driver@(drivers.Count == 1 ? string.Empty : "s")</p>
+                    <h2>@T["Drivers on the move"]</h2>
+                    <p>@(drivers.Count == 1 ? T["{0} active driver", drivers.Count] : T["{0} active drivers", drivers.Count])</p>
                 </div>
             </div>
             @if (drivers.Count == 0)
             {
-                <EmptyState IconName="drivers" Title="All clear"
-                            Description="No drivers are currently on delivery or returning." />
+                <EmptyState IconName="drivers" Title="@T["All clear"]"
+                            Description="@T["No drivers are currently on delivery or returning."]" />
             }
             else
             {
@@ -101,39 +103,39 @@
                         </span>
                         @if (driver.SignalState == DriverSignalState.NoSignal)
                         {
-                            <span class="no-signal-label">No signal for more than 60 seconds</span>
+                            <span class="no-signal-label">@T["No signal for more than 60 seconds"]</span>
                         }
                         @if (driver.Status != DriverStatus.Returning &&
                              driver.EstimatedArrivalAtUtc is DateTimeOffset arrivalUtc)
                         {
-                            <span class="eta-line"><span>Arrives in</span><strong>@FormatMinutes(arrivalUtc) min</strong>
+                            <span class="eta-line"><span>@T["Arrives in"]</span><strong>@T["{0} min", FormatMinutes(arrivalUtc)]</strong>
                                 <small>@FormatBerlinTime(arrivalUtc)</small></span>
                         }
                         @if (driver.EstimatedReturnAtUtc is DateTimeOffset returnUtc)
                         {
-                            <span class="eta-line eta-return"><span>Back in about</span><strong>@FormatMinutes(returnUtc) min</strong>
+                            <span class="eta-line eta-return"><span>@T["Back in about"]</span><strong>@T["{0} min", FormatMinutes(returnUtc)]</strong>
                                 <small>@FormatBerlinTime(returnUtc)</small></span>
                         }
                         @if (driver.IsEstimateApproximate)
                         {
-                            <span class="status-chip status-approximate">Approximate</span>
+                            <span class="status-chip status-approximate">@T["Approximate"]</span>
                         }
                         @if (IsEstimateStale(driver))
                         {
-                            <span class="status-chip status-warning">Estimate may be outdated</span>
+                            <span class="status-chip status-warning">@T["Estimate may be outdated"]</span>
                         }
                         <span class="driver-card-footer">
                             <span class="signal-copy"><span class="live-indicator @(driver.SignalState == DriverSignalState.NoSignal ? "signal-muted" : string.Empty)"></span>
                                 @if (driver.TimestampUtc is DateTimeOffset timestamp)
                                 {
-                                    <span>Last update @FormatAge(timestamp) ago</span>
+                                    <span>@T["Last update {0} ago", FormatAge(timestamp)]</span>
                                 }
                                 else
                                 {
-                                    <span>Waiting for the first GPS point</span>
+                                    <span>@T["Waiting for the first GPS point"]</span>
                                 }
                             </span>
-                            <span class="card-action-hint">Focus map</span>
+                            <span class="card-action-hint">@T["Focus map"]</span>
                         </span>
                     </button>
                 }
@@ -159,13 +161,14 @@
     private bool disposed;
     private string? loadError;
     private string? mapError;
-    private string mapStatus = "Map: starting";
+    private string mapStatus = string.Empty;
     private Task? mapInitializationTask;
     private Task? clockTask;
     private Task? signalTask;
 
     protected override async Task OnInitializedAsync()
     {
+        mapStatus = T["Map: starting"];
         clockNowUtc = TimeProvider.GetUtcNow();
         try
         {
@@ -179,13 +182,13 @@
         }
         catch (UnauthorizedAccessException exception)
         {
-            loadError = exception.Message;
-            mapStatus = "Map: failed - dashboard unavailable";
+            loadError = ApplicationErrorLocalizer.Localize(exception, T);
+            mapStatus = T["Map: failed"];
         }
         catch (KeyNotFoundException exception)
         {
-            loadError = exception.Message;
-            mapStatus = "Map: failed - dashboard unavailable";
+            loadError = ApplicationErrorLocalizer.Localize(exception, T);
+            mapStatus = T["Map: failed"];
         }
     }
 
@@ -205,7 +208,7 @@
             return Task.CompletedTask;
         }
 
-        mapStatus = "Map: starting";
+        mapStatus = T["Map: starting"];
         mapError = null;
         mapInitializationFailed = false;
         mapInitializationTask = StartMapInitializationAsync(snapshot);
@@ -228,6 +231,12 @@
                 currentSnapshot.Restaurant.Longitude,
                 HandleConnectionStateChangedAsync,
                 HandleMapErrorAsync,
+                new LiveMapLabels(
+                    T["Restaurant"],
+                    T["Returning"],
+                    T["On delivery"],
+                    T["Destination"],
+                    T["Map tiles could not be loaded. Check your internet connection and try again."]),
                 lifetime.Token);
             foreach (var driver in drivers)
             {
@@ -236,13 +245,13 @@
 
             await LiveMapInterop.FitInitialBoundsAsync(lifetime.Token);
             mapInitialized = true;
-            mapStatus = "Map: ready";
+            mapStatus = T["Map: ready"];
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             mapInitialized = false;
             mapInitializationFailed = true;
-            mapStatus = $"Map: failed - {GetShortFailureReason(exception)}";
+            mapStatus = T["Map: failed"];
             Logger.LogError(exception, "Manager live map initialization failed.");
             try
             {
@@ -261,17 +270,6 @@
                 await InvokeAsync(StateHasChanged);
             }
         }
-    }
-
-    private static string GetShortFailureReason(Exception exception)
-    {
-        var reason = exception.Message.Trim();
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            return "initialization error";
-        }
-
-        return reason.Length <= 80 ? reason : $"{reason[..77]}...";
     }
 
     private async Task HandleLocationUpdateAsync(DriverLocationUpdateDto update)
@@ -375,7 +373,7 @@
             {
                 mapInitialized = false;
                 mapInitializationFailed = false;
-                mapStatus = "Map: starting";
+                mapStatus = T["Map: starting"];
             }
 
             StateHasChanged();
@@ -412,7 +410,7 @@
             Logger.LogError(exception, "Could not restart the manager live map after reconnecting.");
             if (!disposed)
             {
-                mapStatus = $"Map: failed - {GetShortFailureReason(exception)}";
+                mapStatus = T["Map: failed"];
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -427,7 +425,7 @@
 
         await InvokeAsync(() =>
         {
-            mapError = message;
+            mapError = T["The map could not be loaded. Check your connection and try again."];
             StateHasChanged();
         });
     }
@@ -497,7 +495,7 @@
     private string FormatAge(DateTimeOffset timestampUtc)
     {
         var seconds = Math.Max(0, (int)(clockNowUtc - timestampUtc).TotalSeconds);
-        return seconds == 1 ? "1 second" : $"{seconds} seconds";
+        return seconds == 1 ? T["1 second"] : T["{0} seconds", seconds];
     }
 
     private int FormatMinutes(DateTimeOffset etaUtc) =>
@@ -514,7 +512,7 @@
             .ToArray();
         return minutes.Length == 0
             ? "—"
-            : $"{(int)Math.Round(minutes.Average())} min";
+            : T["{0} min", (int)Math.Round(minutes.Average())];
     }
 
     private static string DriverInitials(string name)
@@ -547,12 +545,12 @@
         }
     }
 
-    private static string StatusLabel(ManagerLiveDriverDto driver) =>
+    private string StatusLabel(ManagerLiveDriverDto driver) =>
         driver.SignalState == DriverSignalState.NoSignal
-            ? "No signal"
+            ? T["No signal"]
             : driver.Status == DriverStatus.Returning
-                ? "Returning"
-                : "On delivery";
+                ? T["Returning"]
+                : T["On delivery"];
 
     private static string StatusCss(ManagerLiveDriverDto driver) =>
         driver.SignalState == DriverSignalState.NoSignal

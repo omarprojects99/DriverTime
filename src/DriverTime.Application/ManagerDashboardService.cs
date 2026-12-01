@@ -15,13 +15,13 @@ public sealed class ManagerDashboardService(
         var user = await currentUser.GetCurrentUserAsync();
         if (!string.Equals(user.Role, AppRoles.Manager, StringComparison.Ordinal))
         {
-            throw new UnauthorizedAccessException("Manager access is required.");
+            throw new ApplicationAuthorizationException(ApplicationErrorCode.ManagerRoleRequired);
         }
 
         var restaurantId = user.RestaurantId
-            ?? throw new UnauthorizedAccessException("The signed-in manager has no restaurant assigned.");
+            ?? throw new ApplicationAuthorizationException(ApplicationErrorCode.ManagerRestaurantAssignmentMissing);
         var snapshot = await repository.GetLiveSnapshotAsync(restaurantId, cancellationToken)
-            ?? throw new KeyNotFoundException("The manager's restaurant was not found.");
+            ?? throw new ApplicationNotFoundException(ApplicationErrorCode.ManagerRestaurantNotFound);
         var nowUtc = timeProvider.GetUtcNow();
         var drivers = snapshot.Drivers
             .Select(driver => new ManagerLiveDriverDto(

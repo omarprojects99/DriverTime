@@ -4,11 +4,11 @@
 @using DriverTime.Domain
 @inject IManagerService ManagerService
 
-<PageTitle>Drivers</PageTitle>
+<PageTitle>@T["Drivers"]</PageTitle>
 
-<PageHeader Title="Drivers" Subtitle="Manage your delivery team and account access">
+<PageHeader Title="@T["Drivers"]" Subtitle="@T["Manage your delivery team and account access"]">
     <Actions>
-        <a class="button button-primary" href="#add-driver-panel"><Icon Name="plus" /> Add driver</a>
+        <a class="button button-primary" href="#add-driver-panel"><Icon Name="plus" /> @T["Add driver"]</a>
     </Actions>
 </PageHeader>
 
@@ -24,62 +24,62 @@
 <section class="message-card form-card" id="add-driver-panel">
     <div class="card-heading">
         <div>
-            <h2>Add a driver</h2>
-            <p>Create a driver account for your restaurant.</p>
+            <h2>@T["Add a driver"]</h2>
+            <p>@T["Create a driver account for your restaurant."]</p>
         </div>
     </div>
     <EditForm Model="createDriver" OnValidSubmit="CreateDriverAsync" FormName="create-driver">
         <DataAnnotationsValidator />
         <ValidationSummary />
-        <label for="driver-name">Name</label>
+        <label for="driver-name">@T["Name"]</label>
         <InputText id="driver-name" @bind-Value="createDriver.Name" />
         <ValidationMessage For="() => createDriver.Name" />
 
-        <label for="driver-email">Email</label>
+        <label for="driver-email">@T["Email"]</label>
         <InputText id="driver-email" type="email" autocomplete="email" @bind-Value="createDriver.Email" />
         <ValidationMessage For="() => createDriver.Email" />
 
-        <label for="driver-password">Initial password</label>
+        <label for="driver-password">@T["Initial password"]</label>
         <InputText id="driver-password" type="password" autocomplete="new-password" @bind-Value="createDriver.InitialPassword" />
         <ValidationMessage For="() => createDriver.InitialPassword" />
 
-        <button class="button button-primary" type="submit">Create driver</button>
+        <button class="button button-primary" type="submit">@T["Create driver"]</button>
     </EditForm>
 </section>
 
 @if (editingDriverId is Guid)
 {
     <section class="message-card form-card">
-        <h2>Edit driver name</h2>
+        <h2>@T["Edit driver name"]</h2>
         <EditForm Model="editDriver" OnValidSubmit="SaveDriverNameAsync" FormName="edit-driver">
             <DataAnnotationsValidator />
-            <label for="edit-driver-name">Name</label>
+            <label for="edit-driver-name">@T["Name"]</label>
             <InputText id="edit-driver-name" @bind-Value="editDriver.Name" />
             <ValidationMessage For="() => editDriver.Name" />
-            <button class="button button-primary" type="submit">Save name</button>
-            <button class="button button-secondary" type="button" @onclick="CancelEdit">Cancel</button>
+            <button class="button button-primary" type="submit">@T["Save name"]</button>
+            <button class="button button-secondary" type="button" @onclick="CancelEdit">@T["Cancel"]</button>
         </EditForm>
     </section>
 }
 
 <div class="section-heading page-section-heading">
     <div>
-        <h2>Restaurant drivers</h2>
-        <p>People with access to delivery updates</p>
+        <h2>@T["Restaurant drivers"]</h2>
+        <p>@T["People with access to delivery updates"]</p>
     </div>
     <span class="section-count">@drivers.Count</span>
 </div>
 @if (drivers.Count == 0)
 {
-    <EmptyState IconName="drivers" Title="No drivers yet"
-                Description="Add your first driver to start coordinating deliveries." />
+    <EmptyState IconName="drivers" Title="@T["No drivers yet"]"
+                Description="@T["Add your first driver to start coordinating deliveries."]" />
 }
 else
 {
     <ResponsiveTable CssClass="driver-table">
         <table class="responsive-table">
             <thead>
-                <tr><th>Name</th><th>Email</th><th>Status</th><th>Active</th><th>Actions</th></tr>
+                <tr><th>@T["Name"]</th><th>@T["Email"]</th><th>@T["Status"]</th><th>@T["Active"]</th><th>@T["Actions"]</th></tr>
             </thead>
             <tbody>
                 @foreach (var driver in drivers)
@@ -87,13 +87,13 @@ else
                     <tr>
                         <td>@driver.Name</td>
                         <td>@driver.Email</td>
-                        <td><StatusBadge Tone="@(driver.Status == DriverStatus.OnDelivery ? "live" : driver.Status == DriverStatus.Returning ? "info" : "neutral")">@driver.Status</StatusBadge></td>
-                        <td><StatusBadge Tone="@(driver.IsActive ? "live" : "neutral")">@(driver.IsActive ? "Active" : "Inactive")</StatusBadge></td>
+                        <td><StatusBadge Tone="@(driver.Status == DriverStatus.OnDelivery ? "live" : driver.Status == DriverStatus.Returning ? "info" : "neutral")">@DriverStatusText(driver.Status)</StatusBadge></td>
+                        <td><StatusBadge Tone="@(driver.IsActive ? "live" : "neutral")">@(driver.IsActive ? T["Active"] : T["Inactive"])</StatusBadge></td>
                         <td class="action-cell">
-                            <button class="button button-secondary" type="button" @onclick="() => BeginEdit(driver)">Edit name</button>
+                            <button class="button button-secondary" type="button" @onclick="() => BeginEdit(driver)">@T["Edit name"]</button>
                             <button class="button button-secondary" type="button"
                                     @onclick="() => HandleActiveClickAsync(driver)">
-                                @(driver.IsActive ? "Deactivate" : "Reactivate")
+                                @(driver.IsActive ? T["Deactivate"] : T["Reactivate"])
                             </button>
                         </td>
                     </tr>
@@ -104,9 +104,9 @@ else
 }
 
 <ConfirmDialog IsOpen="@(pendingDeactivation is not null)"
-               Title="Deactivate driver?"
-               Message="@($"Deactivate {pendingDeactivation?.Name}? They will no longer be able to access delivery updates.")"
-               ConfirmLabel="Deactivate driver"
+               Title="@T["Deactivate driver?"]"
+               Message="@T["Deactivate {0}? They will no longer be able to access delivery updates.", pendingDeactivation?.Name ?? string.Empty]"
+               ConfirmLabel="@T["Deactivate driver"]"
                OnCancel="CancelDeactivation"
                OnConfirm="ConfirmDeactivationAsync" />
 
@@ -138,16 +138,16 @@ else
             createDriver.Name = string.Empty;
             createDriver.Email = string.Empty;
             createDriver.InitialPassword = string.Empty;
-            message = "Driver created.";
+            message = T["Driver created."];
             await LoadDriversAsync();
         }
         catch (ArgumentException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (InvalidOperationException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -172,16 +172,16 @@ else
         {
             await ManagerService.UpdateDriverNameAsync(driverId, editDriver.Name);
             editingDriverId = null;
-            message = "Driver name updated.";
+            message = T["Driver name updated."];
             await LoadDriversAsync();
         }
         catch (ArgumentException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (KeyNotFoundException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -191,16 +191,16 @@ else
         try
         {
             await ManagerService.SetDriverActiveAsync(driver.Id, !driver.IsActive);
-            message = driver.IsActive ? "Driver deactivated." : "Driver reactivated.";
+            message = driver.IsActive ? T["Driver deactivated."] : T["Driver reactivated."];
             await LoadDriversAsync();
         }
         catch (KeyNotFoundException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
         catch (InvalidOperationException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -233,6 +233,14 @@ else
         message = null;
         errorMessage = null;
     }
+
+    private string DriverStatusText(DriverStatus status) => status switch
+    {
+        DriverStatus.AtRestaurant => T["At restaurant"],
+        DriverStatus.OnDelivery => T["On delivery"],
+        DriverStatus.Returning => T["Returning"],
+        _ => T["Unknown"]
+    };
 
     private sealed class CreateDriverForm
     {

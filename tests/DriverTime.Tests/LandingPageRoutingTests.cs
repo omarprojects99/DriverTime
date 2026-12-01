@@ -8,11 +8,14 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Globalization;
+using System.Xml.Linq;
 using Xunit;
 
 namespace DriverTime.Tests;
@@ -23,7 +26,9 @@ public sealed class LandingPageRoutingTests
     public async Task AnonymousRootRendersLandingPageAndMetadata()
     {
         await using var host = await LandingPageTestHost.StartAsync();
-        using var response = await host.Client.GetAsync("/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.AcceptLanguage.ParseAdd("en");
+        using var response = await host.Client.SendAsync(request);
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -33,6 +38,95 @@ public sealed class LandingPageRoutingTests
         Assert.Contains("<title>DriverTime | Delivery operations, made simple</title>", html, StringComparison.Ordinal);
         Assert.Contains("property=\"og:image\"", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task AcceptLanguageGermanRendersGermanLandingPage()
+    {
+        await using var host = await LandingPageTestHost.StartAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.AcceptLanguage.ParseAdd("de");
+
+        using var response = await host.Client.SendAsync(request);
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Wissen Sie, wo Ihre Fahrer sind.", html, StringComparison.Ordinal);
+        Assert.Contains("<html lang=\"de\">", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EnglishCultureCookieOverridesGermanAcceptLanguageAndSwitcherSetsIt()
+    {
+        await using var host = await LandingPageTestHost.StartAsync();
+        using var switchResponse = await host.Client.GetAsync("/culture/en?returnUrl=%2F");
+        Assert.Equal(HttpStatusCode.Redirect, switchResponse.StatusCode);
+        Assert.Contains(
+            CookieRequestCultureProvider.DefaultCookieName,
+            switchResponse.Headers.GetValues("Set-Cookie").Single(),
+            StringComparison.Ordinal);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.AcceptLanguage.ParseAdd("de");
+        request.Headers.Add("Cookie", switchResponse.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        using var response = await host.Client.SendAsync(request);
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("Know where your drivers are.", html, StringComparison.Ordinal);
+        Assert.Contains("<html lang=\"en\">", html, StringComparison.Ordinal);
+        Assert.Contains("/culture/de?", html, StringComparison.Ordinal);
+        Assert.Contains("/culture/en?", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GermanAndEnglishResourceFilesHaveExactlyTheSameKeys()
+    {
+        var resourcesDirectory = Path.Combine(
+            FindRepositoryRoot(),
+            "src",
+            "DriverTime.Web",
+            "Resources");
+        var german = ResourceKeys(Path.Combine(resourcesDirectory, "SharedResources.de.resx"));
+        var english = ResourceKeys(Path.Combine(resourcesDirectory, "SharedResources.en.resx"));
+
+        Assert.Equal(english.Order(StringComparer.Ordinal), german.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void CoordinateInputParsingIsInvariantUnderGermanCulture()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+
+            Assert.True(CoordinateTextParser.TryParse("52.520008", out var latitude));
+            Assert.Equal(52.520008, latitude);
+            Assert.False(CoordinateTextParser.TryParse("52,520008", out _));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null && !File.Exists(Path.Combine(current.FullName, "DriverTime.sln")))
+        {
+            current = current.Parent;
+        }
+
+        return current?.FullName
+            ?? throw new DirectoryNotFoundException("Could not locate DriverTime.sln for the landing page test.");
+    }
+
+    private static string[] ResourceKeys(string path) =>
+        XDocument.Load(path)
+            .Root!
+            .Elements("data")
+            .Select(element => (string)element.Attribute("name")!)
+            .ToArray();
 
     [Fact]
     public async Task AnonymousManagerRouteRedirectsToLogin()
@@ -87,15 +181,54 @@ public sealed class LandingPageRoutingTests
                     _ => { });
             builder.Services.AddAuthorization();
             builder.Services.AddCascadingAuthenticationState();
+            builder.Services.AddLocalization();
+            builder.Services.Configure<RequestLocalizationOptions>(options =>
+            {
+                var supported = new[] { new CultureInfo("de"), new CultureInfo("en") };
+                options.DefaultRequestCulture = new RequestCulture("de");
+                options.SupportedCultures = supported;
+                options.SupportedUICultures = supported;
+                options.RequestCultureProviders =
+                [
+                    new CookieRequestCultureProvider(),
+                    new AcceptLanguageHeaderRequestCultureProvider()
+                ];
+            });
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.Services.AddScoped<DriverLocationInterop>();
 
             var app = builder.Build();
             app.UseStaticFiles();
+            app.UseRequestLocalization();
             app.UseAuthentication();
             app.UseMiddleware<RoleHomeRedirectMiddleware>();
             app.UseAuthorization();
             app.UseAntiforgery();
+            app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext context) =>
+            {
+                var normalized = culture.ToLowerInvariant() switch
+                {
+                    "de" => "de",
+                    "en" => "en",
+                    _ => null
+                };
+                if (normalized is null)
+                {
+                    return Results.BadRequest();
+                }
+
+                context.Response.Cookies.Append(
+                    CookieRequestCultureProvider.DefaultCookieName,
+                    CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(normalized)),
+                    new CookieOptions
+                    {
+                        Path = "/",
+                        HttpOnly = true,
+                        SameSite = SameSiteMode.Lax,
+                        IsEssential = true
+                    });
+                return Results.LocalRedirect(returnUrl == "/" ? "/" : "/");
+            }).AllowAnonymous();
 
             var componentEndpoints = app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode()
@@ -125,17 +258,6 @@ public sealed class LandingPageRoutingTests
             await app.DisposeAsync();
         }
 
-        private static string FindRepositoryRoot()
-        {
-            var current = new DirectoryInfo(AppContext.BaseDirectory);
-            while (current is not null && !File.Exists(Path.Combine(current.FullName, "DriverTime.sln")))
-            {
-                current = current.Parent;
-            }
-
-            return current?.FullName
-                ?? throw new DirectoryNotFoundException("Could not locate DriverTime.sln for the landing page test.");
-        }
     }
 
     private sealed class LandingTestAuthenticationHandler(

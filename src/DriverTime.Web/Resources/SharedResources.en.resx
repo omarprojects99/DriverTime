@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="DriverTime | Delivery operations, made simple" xml:space="preserve"><value>DriverTime | Delivery operations, made simple</value></data>
+  <data name="Track delivery drivers live, estimate when they will return, and help your kitchen start the next order at the right time." xml:space="preserve"><value>Track delivery drivers live, estimate when they will return, and help your kitchen start the next order at the right time.</value></data>
+  <data name="Live driver visibility, smarter return estimates, and timely kitchen alerts for restaurants." xml:space="preserve"><value>Live driver visibility, smarter return estimates, and timely kitchen alerts for restaurants.</value></data>
+  <data name="DriverTime delivery operations map and return-time estimate" xml:space="preserve"><value>DriverTime delivery operations map and return-time estimate</value></data>
+  <data name="DriverTime home" xml:space="preserve"><value>DriverTime home</value></data>
+  <data name="Log in" xml:space="preserve"><value>Log in</value></data>
+  <data name="DELIVERY OPERATIONS, MADE SIMPLE" xml:space="preserve"><value>DELIVERY OPERATIONS, MADE SIMPLE</value></data>
+  <data name="Know where your drivers are." xml:space="preserve"><value>Know where your drivers are.</value></data>
+  <data name="Know when they're back." xml:space="preserve"><value>Know when they're back.</value></data>
+  <data name="Give your kitchen the visibility to prepare the next order at exactly the right time." xml:space="preserve"><value>Give your kitchen the visibility to prepare the next order at exactly the right time.</value></data>
+  <data name="Driver on route" xml:space="preserve"><value>Driver on route</value></data>
+  <data name="Back in about 12 min" xml:space="preserve"><value>Back in about 12 min</value></data>
+  <data name="Live" xml:space="preserve"><value>Live</value></data>
+  <data name="DriverTime features" xml:space="preserve"><value>DriverTime features</value></data>
+  <data name="Live driver visibility" xml:space="preserve"><value>Live driver visibility</value></data>
+  <data name="Follow delivery progress on a live map while drivers are on an active delivery." xml:space="preserve"><value>Follow delivery progress on a live map while drivers are on an active delivery.</value></data>
+  <data name="Smarter return estimates" xml:space="preserve"><value>Smarter return estimates</value></data>
+  <data name="See arrival and return estimates so the team can plan the next order confidently." xml:space="preserve"><value>See arrival and return estimates so the team can plan the next order confidently.</value></data>
+  <data name="Timely kitchen alerts" xml:space="preserve"><value>Timely kitchen alerts</value></data>
+  <data name="Know when it is time to start preparing the next order before a driver returns." xml:space="preserve"><value>Know when it is time to start preparing the next order before a driver returns.</value></data>
+  <data name="Built by Omar" xml:space="preserve"><value>Built by Omar</value></data>
+  <data name="Manager dashboard" xml:space="preserve"><value>Manager dashboard</value></data>
+  <data name="Operations overview" xml:space="preserve"><value>Operations overview</value></data>
+  <data name="Live delivery status and return-time visibility" xml:space="preserve"><value>Live delivery status and return-time visibility</value></data>
+  <data name="View orders" xml:space="preserve"><value>View orders</value></data>
+  <data name="Delivery overview" xml:space="preserve"><value>Delivery overview</value></data>
+  <data name="Active deliveries" xml:space="preserve"><value>Active deliveries</value></data>
+  <data name="Currently on the road" xml:space="preserve"><value>Currently on the road</value></data>
+  <data name="Drivers at restaurant" xml:space="preserve"><value>Drivers at restaurant</value></data>
+  <data name="Not included in active tracking" xml:space="preserve"><value>Not included in active tracking</value></data>
+  <data name="Average time back" xml:space="preserve"><value>Average time back</value></data>
+  <data name="Across current return estimates" xml:space="preserve"><value>Across current return estimates</value></data>
+  <data name="Alerts" xml:space="preserve"><value>Alerts</value></data>
+  <data name="Next-order reminders" xml:space="preserve"><value>Next-order reminders</value></data>
+  <data name="Live updates connected" xml:space="preserve"><value>Live updates connected</value></data>
+  <data name="Connection lost. Reconnect to resume live updates." xml:space="preserve"><value>Connection lost. Reconnect to resume live updates.</value></data>
+  <data name="Live map" xml:space="preserve"><value>Live map</value></data>
+  <data name="Live fleet map" xml:space="preserve"><value>Live fleet map</value></data>
+  <data name="Driver locations update as they move" xml:space="preserve"><value>Driver locations update as they move</value></data>
+  <data name="Live driver map" xml:space="preserve"><value>Live driver map</value></data>
+  <data name="Drivers on delivery or returning" xml:space="preserve"><value>Drivers on delivery or returning</value></data>
+  <data name="Drivers on the move" xml:space="preserve"><value>Drivers on the move</value></data>
+  <data name="{0} active driver" xml:space="preserve"><value>{0} active driver</value></data>
+  <data name="{0} active drivers" xml:space="preserve"><value>{0} active drivers</value></data>
+  <data name="All clear" xml:space="preserve"><value>All clear</value></data>
+  <data name="No drivers are currently on delivery or returning." xml:space="preserve"><value>No drivers are currently on delivery or returning.</value></data>
+  <data name="No signal for more than 60 seconds" xml:space="preserve"><value>No signal for more than 60 seconds</value></data>
+  <data name="Arrives in" xml:space="preserve"><value>Arrives in</value></data>
+  <data name="Back in about" xml:space="preserve"><value>Back in about</value></data>
+  <data name="{0} min" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Approximate" xml:space="preserve"><value>Approximate</value></data>
+  <data name="Estimate may be outdated" xml:space="preserve"><value>Estimate may be outdated</value></data>
+  <data name="Last update {0} ago" xml:space="preserve"><value>Last update {0} ago</value></data>
+  <data name="Waiting for the first GPS point" xml:space="preserve"><value>Waiting for the first GPS point</value></data>
+  <data name="Focus map" xml:space="preserve"><value>Focus map</value></data>
+  <data name="Restaurant settings" xml:space="preserve"><value>Restaurant settings</value></data>
+  <data name="Configure your location and delivery preparation timing" xml:space="preserve"><value>Configure your location and delivery preparation timing</value></data>
+  <data name="Restaurant information" xml:space="preserve"><value>Restaurant information</value></data>
+  <data name="This name is shown to your delivery team." xml:space="preserve"><value>This name is shown to your delivery team.</value></data>
+  <data name="Restaurant" xml:space="preserve"><value>Restaurant</value></data>
+  <data name="Destination" xml:space="preserve"><value>Destination</value></data>
+  <data name="Map tiles could not be loaded. Check your internet connection and try again." xml:space="preserve"><value>Map tiles could not be loaded. Check your internet connection and try again.</value></data>
+  <data name="Restaurant location" xml:space="preserve"><value>Restaurant location</value></data>
+  <data name="Used as the origin and return destination for route estimates." xml:space="preserve"><value>Used as the origin and return destination for route estimates.</value></data>
+  <data name="Latitude" xml:space="preserve"><value>Latitude</value></data>
+  <data name="Longitude" xml:space="preserve"><value>Longitude</value></data>
+  <data name="Next-order preparation time" xml:space="preserve"><value>Next-order preparation time</value></data>
+  <data name="Alerts start this many minutes before the driver is back." xml:space="preserve"><value>Alerts start this many minutes before the driver is back.</value></data>
+  <data name="Preparation time slider" xml:space="preserve"><value>Preparation time slider</value></data>
+  <data name="Minutes" xml:space="preserve"><value>Minutes</value></data>
+  <data name="Changes apply to new delivery estimates." xml:space="preserve"><value>Changes apply to new delivery estimates.</value></data>
+  <data name="Save settings" xml:space="preserve"><value>Save settings</value></data>
+  <data name="Restaurant settings saved." xml:space="preserve"><value>Restaurant settings saved.</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="System" xml:space="preserve"><value>System</value></data>
+  <data name="Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Open menu" xml:space="preserve"><value>Open menu</value></data>
+  <data name="Close menu" xml:space="preserve"><value>Close menu</value></data>
+  <data name="Application navigation" xml:space="preserve"><value>Application navigation</value></data>
+  <data name="WORKSPACE" xml:space="preserve"><value>WORKSPACE</value></data>
+  <data name="Manager navigation" xml:space="preserve"><value>Manager navigation</value></data>
+  <data name="Overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Drivers" xml:space="preserve"><value>Drivers</value></data>
+  <data name="Orders" xml:space="preserve"><value>Orders</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Driver section heading" xml:space="preserve"><value>DRIVER</value></data>
+  <data name="Driver navigation" xml:space="preserve"><value>Driver navigation</value></data>
+  <data name="Manager" xml:space="preserve"><value>Manager</value></data>
+  <data name="Driver" xml:space="preserve"><value>Driver</value></data>
+  <data name="Log out" xml:space="preserve"><value>Log out</value></data>
+  <data name="Drivers page" xml:space="preserve"><value>Drivers page</value></data>
+  <data name="Delivery drivers" xml:space="preserve"><value>Delivery drivers</value></data>
+  <data name="Manage your restaurant's drivers" xml:space="preserve"><value>Manage your restaurant's drivers</value></data>
+  <data name="Add driver" xml:space="preserve"><value>Add driver</value></data>
+  <data name="Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Deactivate" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="Reactivate" xml:space="preserve"><value>Reactivate</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Create driver" xml:space="preserve"><value>Create driver</value></data>
+  <data name="Update driver" xml:space="preserve"><value>Update driver</value></data>
+  <data name="Driver created." xml:space="preserve"><value>Driver created.</value></data>
+  <data name="Driver updated." xml:space="preserve"><value>Driver updated.</value></data>
+  <data name="Driver deactivated." xml:space="preserve"><value>Driver deactivated.</value></data>
+  <data name="Driver reactivated." xml:space="preserve"><value>Driver reactivated.</value></data>
+  <data name="No drivers found" xml:space="preserve"><value>No drivers found</value></data>
+  <data name="Create your first driver to get started." xml:space="preserve"><value>Create your first driver to get started.</value></data>
+  <data name="Orders page" xml:space="preserve"><value>Orders</value></data>
+  <data name="Create, assign and track today's delivery orders" xml:space="preserve"><value>Create, assign and track today's delivery orders</value></data>
+  <data name="New order" xml:space="preserve"><value>New order</value></data>
+  <data name="Edit order" xml:space="preserve"><value>Edit order</value></data>
+  <data name="Create order" xml:space="preserve"><value>Create order</value></data>
+  <data name="Delivery details and destination location" xml:space="preserve"><value>Delivery details and destination location</value></data>
+  <data name="Delivery address" xml:space="preserve"><value>Delivery address</value></data>
+  <data name="Location found" xml:space="preserve"><value>Location found</value></data>
+  <data name="Searching addresses..." xml:space="preserve"><value>Searching addresses...</value></data>
+  <data name="Address suggestions" xml:space="preserve"><value>Address suggestions</value></data>
+  <data name="Powered by OpenRouteService" xml:space="preserve"><value>Powered by OpenRouteService</value></data>
+  <data name="Notes (optional)" xml:space="preserve"><value>Notes (optional)</value></data>
+  <data name="Latitude (optional)" xml:space="preserve"><value>Latitude (optional)</value></data>
+  <data name="Longitude (optional)" xml:space="preserve"><value>Longitude (optional)</value></data>
+  <data name="Assign active driver (optional)" xml:space="preserve"><value>Assign active driver (optional)</value></data>
+  <data name="Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="Save changes" xml:space="preserve"><value>Save changes</value></data>
+  <data name="Cancel edit" xml:space="preserve"><value>Cancel edit</value></data>
+  <data name="Today's orders" xml:space="preserve"><value>Today's orders</value></data>
+  <data name="Orders shown in UTC time" xml:space="preserve"><value>Orders shown in UTC time</value></data>
+  <data name="Filter by status" xml:space="preserve"><value>Filter by status</value></data>
+  <data name="All statuses" xml:space="preserve"><value>All statuses</value></data>
+  <data name="No orders found" xml:space="preserve"><value>No orders found</value></data>
+  <data name="Try another status filter or create a new order." xml:space="preserve"><value>Try another status filter or create a new order.</value></data>
+  <data name="Created (UTC)" xml:space="preserve"><value>Created (UTC)</value></data>
+  <data name="Location" xml:space="preserve"><value>Location</value></data>
+  <data name="Not found" xml:space="preserve"><value>Not found</value></data>
+  <data name="Assigned driver" xml:space="preserve"><value>Assigned driver</value></data>
+  <data name="Assign" xml:space="preserve"><value>Assign</value></data>
+  <data name="Cancel order" xml:space="preserve"><value>Cancel order</value></data>
+  <data name="Showing orders from 00:00 UTC through, but not including, 00:00 UTC tomorrow." xml:space="preserve"><value>Showing orders from 00:00 UTC through, but not including, 00:00 UTC tomorrow.</value></data>
+  <data name="Cancel this order?" xml:space="preserve"><value>Cancel this order?</value></data>
+  <data name="Cancel the order for {0}? This cannot be undone." xml:space="preserve"><value>Cancel the order for {0}? This cannot be undone.</value></data>
+  <data name="Address suggestions are unavailable for this account." xml:space="preserve"><value>Address suggestions are unavailable for this account.</value></data>
+  <data name="Restaurant settings are unavailable." xml:space="preserve"><value>Restaurant settings are unavailable.</value></data>
+  <data name="Order updated." xml:space="preserve"><value>Order updated.</value></data>
+  <data name="Order created." xml:space="preserve"><value>Order created.</value></data>
+  <data name="Order assignment updated." xml:space="preserve"><value>Order assignment updated.</value></data>
+  <data name="Order cancelled." xml:space="preserve"><value>Order cancelled.</value></data>
+  <data name="Address not found. Try street, number, postal code and city, or set the location manually." xml:space="preserve"><value>Address not found. Try street, number, postal code and city, or set the location manually.</value></data>
+  <data name="Address lookup is not configured (missing routing key). Set the location manually." xml:space="preserve"><value>Address lookup is not configured (missing routing key). Set the location manually.</value></data>
+  <data name="The routing key was rejected. Check the key in the server configuration." xml:space="preserve"><value>The routing key was rejected. Check the key in the server configuration.</value></data>
+  <data name="Too many address lookups right now. Try again in a minute or set the location manually." xml:space="preserve"><value>Too many address lookups right now. Try again in a minute or set the location manually.</value></data>
+  <data name="The address service is not reachable. Set the location manually." xml:space="preserve"><value>The address service is not reachable. Set the location manually.</value></data>
+  <data name="The address service returned an invalid response. Set the location manually." xml:space="preserve"><value>The address service returned an invalid response. Set the location manually.</value></data>
+  <data name="The address service endpoint has changed. Please update the application." xml:space="preserve"><value>The address service endpoint has changed. Please update the application.</value></data>
+  <data name="Address lookup failed. Set the location manually." xml:space="preserve"><value>Address lookup failed. Set the location manually.</value></data>
+  <data name="My deliveries" xml:space="preserve"><value>My deliveries</value></data>
+  <data name="Your route, status and assigned orders" xml:space="preserve"><value>Your route, status and assigned orders</value></data>
+  <data name="Location sharing is ON" xml:space="preserve"><value>Location sharing is ON</value></data>
+  <data name="Your position is shared during this delivery." xml:space="preserve"><value>Your position is shared during this delivery.</value></data>
+  <data name="CURRENT DELIVERY" xml:space="preserve"><value>CURRENT DELIVERY</value></data>
+  <data name="On delivery" xml:space="preserve"><value>On delivery</value></data>
+  <data name="Returning to restaurant" xml:space="preserve"><value>Returning to restaurant</value></data>
+  <data name="Returning" xml:space="preserve"><value>Returning</value></data>
+  <data name="Delivery address label" xml:space="preserve"><value>DELIVERY ADDRESS</value></data>
+  <data name="Order notes" xml:space="preserve"><value>Order notes</value></data>
+  <data name="Delivered" xml:space="preserve"><value>Delivered</value></data>
+  <data name="Cancel delivery" xml:space="preserve"><value>Cancel delivery</value></data>
+  <data name="Back at restaurant" xml:space="preserve"><value>Back at restaurant</value></data>
+  <data name="Assigned orders" xml:space="preserve"><value>Assigned orders</value></data>
+  <data name="Ready when you are" xml:space="preserve"><value>Ready when you are</value></data>
+  <data name="Loading assigned orders" xml:space="preserve"><value>Loading assigned orders</value></data>
+  <data name="You're all caught up" xml:space="preserve"><value>You're all caught up</value></data>
+  <data name="No assigned orders are waiting." xml:space="preserve"><value>No assigned orders are waiting.</value></data>
+  <data name="Finish the current delivery before starting another." xml:space="preserve"><value>Finish the current delivery before starting another.</value></data>
+  <data name="Start delivery" xml:space="preserve"><value>Start delivery</value></data>
+  <data name="Open in Maps" xml:space="preserve"><value>Open in Maps</value></data>
+  <data name="Delivery started." xml:space="preserve"><value>Delivery started.</value></data>
+  <data name="Order marked delivered. Location sharing continues while you return." xml:space="preserve"><value>Order marked delivered. Location sharing continues while you return.</value></data>
+  <data name="You are back at the restaurant. Location sharing is off." xml:space="preserve"><value>You are back at the restaurant. Location sharing is off.</value></data>
+  <data name="Delivery cancelled. Location sharing is off." xml:space="preserve"><value>Delivery cancelled. Location sharing is off.</value></data>
+  <data name="Waiting for a GPS location." xml:space="preserve"><value>Waiting for a GPS location.</value></data>
+  <data name="Location sharing could not start. You can continue using the delivery buttons." xml:space="preserve"><value>Location sharing could not start. You can continue using the delivery buttons.</value></data>
+  <data name="GPS location sent." xml:space="preserve"><value>GPS location sent.</value></data>
+  <data name="Location permission was denied. Delivery buttons still work without GPS." xml:space="preserve"><value>Location permission was denied. Delivery buttons still work without GPS.</value></data>
+  <data name="Your position is unavailable right now. Delivery buttons still work without GPS." xml:space="preserve"><value>Your position is unavailable right now. Delivery buttons still work without GPS.</value></data>
+  <data name="GPS is taking too long to respond. Delivery buttons still work without GPS." xml:space="preserve"><value>GPS is taking too long to respond. Delivery buttons still work without GPS.</value></data>
+  <data name="This browser does not support location sharing. Delivery buttons still work without GPS." xml:space="preserve"><value>This browser does not support location sharing. Delivery buttons still work without GPS.</value></data>
+  <data name="The server connection was lost, so location sharing stopped. Reconnect before continuing." xml:space="preserve"><value>The server connection was lost, so location sharing stopped. Reconnect before continuing.</value></data>
+  <data name="Location sharing is unavailable. Delivery buttons still work without GPS." xml:space="preserve"><value>Location sharing is unavailable. Delivery buttons still work without GPS.</value></data>
+  <data name="Page not found eyebrow" xml:space="preserve"><value>PAGE NOT FOUND</value></data>
+  <data name="That route went off course" xml:space="preserve"><value>That route went off course</value></data>
+  <data name="We couldn't find the page you were looking for." xml:space="preserve"><value>We couldn't find the page you were looking for.</value></data>
+  <data name="Back home" xml:space="preserve"><value>Back home</value></data>
+  <data name="Error" xml:space="preserve"><value>Error</value></data>
+  <data name="TEMPORARY ISSUE" xml:space="preserve"><value>TEMPORARY ISSUE</value></data>
+  <data name="Something went wrong" xml:space="preserve"><value>Something went wrong</value></data>
+  <data name="An unexpected error occurred. Please try again." xml:space="preserve"><value>An unexpected error occurred. Please try again.</value></data>
+  <data name="Access denied" xml:space="preserve"><value>Access denied</value></data>
+  <data name="ACCESS RESTRICTED" xml:space="preserve"><value>ACCESS RESTRICTED</value></data>
+  <data name="Your account doesn't have permission to view this page." xml:space="preserve"><value>Your account doesn't have permission to view this page.</value></data>
+  <data name="SIGN IN REQUIRED" xml:space="preserve"><value>SIGN IN REQUIRED</value></data>
+  <data name="Sign in to continue" xml:space="preserve"><value>Sign in to continue</value></data>
+  <data name="This page is available to authorized DriverTime users." xml:space="preserve"><value>This page is available to authorized DriverTime users.</value></data>
+  <data name="Sign in" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Welcome back" xml:space="preserve"><value>Welcome back</value></data>
+  <data name="Sign in to keep every delivery moving." xml:space="preserve"><value>Sign in to keep every delivery moving.</value></data>
+  <data name="Email address" xml:space="preserve"><value>Email address</value></data>
+  <data name="you@restaurant.com" xml:space="preserve"><value>you@restaurant.com</value></data>
+  <data name="Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Enter your password" xml:space="preserve"><value>Enter your password</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Private delivery operations, all in one place." xml:space="preserve"><value>Private delivery operations, all in one place.</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Page not found" xml:space="preserve"><value>Page not found</value></data>
+  <data name="Manage your delivery team and account access" xml:space="preserve"><value>Manage your delivery team and account access</value></data>
+  <data name="Add a driver" xml:space="preserve"><value>Add a driver</value></data>
+  <data name="Create a driver account for your restaurant." xml:space="preserve"><value>Create a driver account for your restaurant.</value></data>
+  <data name="Initial password" xml:space="preserve"><value>Initial password</value></data>
+  <data name="Edit driver name" xml:space="preserve"><value>Edit driver name</value></data>
+  <data name="Save name" xml:space="preserve"><value>Save name</value></data>
+  <data name="Restaurant drivers" xml:space="preserve"><value>Restaurant drivers</value></data>
+  <data name="People with access to delivery updates" xml:space="preserve"><value>People with access to delivery updates</value></data>
+  <data name="No drivers yet" xml:space="preserve"><value>No drivers yet</value></data>
+  <data name="Add your first driver to start coordinating deliveries." xml:space="preserve"><value>Add your first driver to start coordinating deliveries.</value></data>
+  <data name="Inactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="Edit name" xml:space="preserve"><value>Edit name</value></data>
+  <data name="Deactivate driver?" xml:space="preserve"><value>Deactivate driver?</value></data>
+  <data name="Deactivate {0}? They will no longer be able to access delivery updates." xml:space="preserve"><value>Deactivate {0}? They will no longer be able to access delivery updates.</value></data>
+  <data name="Deactivate driver" xml:space="preserve"><value>Deactivate driver</value></data>
+  <data name="Driver name updated." xml:space="preserve"><value>Driver name updated.</value></data>
+  <data name="At restaurant" xml:space="preserve"><value>At restaurant</value></data>
+  <data name="No signal" xml:space="preserve"><value>No signal</value></data>
+  <data name="New" xml:space="preserve"><value>New</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Preparing</value></data>
+  <data name="Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Orders shown in Europe/Berlin time" xml:space="preserve"><value>Orders shown in Europe/Berlin time</value></data>
+  <data name="Created (Europe/Berlin)" xml:space="preserve"><value>Created (Europe/Berlin)</value></data>
+  <data name="Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Showing orders from 00:00 through, but not including, 00:00 tomorrow in Europe/Berlin time." xml:space="preserve"><value>Showing orders from 00:00 through, but not including, 00:00 tomorrow in Europe/Berlin time.</value></data>
+  <data name="Driver {0} is back in about {1} min. Start preparing the next order." xml:space="preserve"><value>Driver {0} is back in about {1} min. Start preparing the next order.</value></data>
+  <data name="Map: starting" xml:space="preserve"><value>Map: starting</value></data>
+  <data name="Map: ready" xml:space="preserve"><value>Map: ready</value></data>
+  <data name="Map: failed" xml:space="preserve"><value>Map: failed</value></data>
+  <data name="Map initialization error" xml:space="preserve"><value>Map initialization error</value></data>
+  <data name="1 second" xml:space="preserve"><value>1 second</value></data>
+  <data name="{0} seconds" xml:space="preserve"><value>{0} seconds</value></data>
+  <data name="Enter coordinates using a dot as the decimal separator." xml:space="preserve"><value>Enter coordinates using a dot as the decimal separator.</value></data>
+  <data name="Unable to log in with those credentials." xml:space="preserve"><value>Unable to log in with those credentials.</value></data>
+  <data name="This email address is already in use." xml:space="preserve"><value>This email address is already in use.</value></data>
+  <data name="This username is already taken." xml:space="preserve"><value>This username is already taken.</value></data>
+  <data name="Passwords must be at least {0} characters." xml:space="preserve"><value>Passwords must be at least {0} characters.</value></data>
+  <data name="Passwords must have at least one digit ('0'-'9')." xml:space="preserve"><value>Passwords must have at least one digit ('0'-'9').</value></data>
+  <data name="Passwords must have at least one lowercase ('a'-'z')." xml:space="preserve"><value>Passwords must have at least one lowercase ('a'-'z').</value></data>
+  <data name="Passwords must have at least one uppercase ('A'-'Z')." xml:space="preserve"><value>Passwords must have at least one uppercase ('A'-'Z').</value></data>
+  <data name="Passwords must have at least one non alphanumeric character." xml:space="preserve"><value>Passwords must have at least one non alphanumeric character.</value></data>
+  <data name="Passwords must use at least {0} different characters." xml:space="preserve"><value>Passwords must use at least {0} different characters.</value></data>
+  <data name="This account does not have an assigned application role." xml:space="preserve"><value>This account does not have an assigned application role.</value></data>
+  <data name="GPS update was not saved: {0}" xml:space="preserve"><value>GPS update was not saved: {0}</value></data>
+  <data name="Finish or cancel the current delivery before starting another." xml:space="preserve"><value>Finish or cancel the current delivery before starting another.</value></data>
+  <data name="The order's previous status is unavailable; the delivery cannot be cancelled." xml:space="preserve"><value>The order's previous status is unavailable; the delivery cannot be cancelled.</value></data>
+  <data name="The location timestamp must be UTC." xml:space="preserve"><value>The location timestamp must be UTC.</value></data>
+  <data name="Location can only be recorded during an active delivery." xml:space="preserve"><value>Location can only be recorded during an active delivery.</value></data>
+  <data name="Driver access is required." xml:space="preserve"><value>Driver access is required.</value></data>
+  <data name="The signed-in driver has no valid restaurant assignment." xml:space="preserve"><value>The signed-in driver has no valid restaurant assignment.</value></data>
+  <data name="The signed-in user is not a driver in this restaurant." xml:space="preserve"><value>The signed-in user is not a driver in this restaurant.</value></data>
+  <data name="This driver account is inactive." xml:space="preserve"><value>This driver account is inactive.</value></data>
+  <data name="There is no active delivery." xml:space="preserve"><value>There is no active delivery.</value></data>
+  <data name="Manager access is required." xml:space="preserve"><value>Manager access is required.</value></data>
+  <data name="The signed-in manager has no restaurant assigned." xml:space="preserve"><value>The signed-in manager has no restaurant assigned.</value></data>
+  <data name="The manager's restaurant was not found." xml:space="preserve"><value>The manager's restaurant was not found.</value></data>
+  <data name="An initial password is required." xml:space="preserve"><value>An initial password is required.</value></data>
+  <data name="The selected driver is not active in this restaurant." xml:space="preserve"><value>The selected driver is not active in this restaurant.</value></data>
+  <data name="Order notes cannot exceed 2000 characters." xml:space="preserve"><value>Order notes cannot exceed 2000 characters.</value></data>
+  <data name="Enter both latitude and longitude, or leave both blank." xml:space="preserve"><value>Enter both latitude and longitude, or leave both blank.</value></data>
+  <data name="Preparation time must be between 1 and 60 minutes." xml:space="preserve"><value>Preparation time must be between 1 and 60 minutes.</value></data>
+  <data name="Enter a valid email address." xml:space="preserve"><value>Enter a valid email address.</value></data>
+  <data name="The selected {0} was not found." xml:space="preserve"><value>The selected {0} was not found.</value></data>
+  <data name="The selected driver was not found." xml:space="preserve"><value>The selected driver was not found.</value></data>
+  <data name="The selected order was not found." xml:space="preserve"><value>The selected order was not found.</value></data>
+  <data name="The selected restaurant was not found." xml:space="preserve"><value>The selected restaurant was not found.</value></data>
+  <data name="The {0} field is required." xml:space="preserve"><value>The {0} field is required.</value></data>
+  <data name="The {0} field is not a valid e-mail address." xml:space="preserve"><value>The {0} field is not a valid e-mail address.</value></data>
+  <data name="The field {0} must be a string with a maximum length of {1}." xml:space="preserve"><value>The field {0} must be a string with a maximum length of {1}.</value></data>
+  <data name="The field {0} must be between {1} and {2}." xml:space="preserve"><value>The field {0} must be between {1} and {2}.</value></data>
+  <data name="The location timestamp must be within 10 minutes in the past and 2 minutes in the future." xml:space="preserve"><value>The location timestamp must be within 10 minutes in the past and 2 minutes in the future.</value></data>
+  <data name="The selected order was not found or is not assigned to this driver." xml:space="preserve"><value>The selected order was not found or is not assigned to this driver.</value></data>
+  <data name="The requested operation could not be completed." xml:space="preserve"><value>The requested operation could not be completed.</value></data>
+  <data name="Driver name" xml:space="preserve"><value>Driver name</value></data>
+  <data name="Order address" xml:space="preserve"><value>Order address</value></data>
+  <data name="Restaurant name" xml:space="preserve"><value>Restaurant name</value></data>
+  <data name="Order" xml:space="preserve"><value>Order</value></data>
+  <data name="item" xml:space="preserve"><value>item</value></data>
+  <data name="{0} is required." xml:space="preserve"><value>{0} is required.</value></data>
+  <data name="{0} cannot exceed {1} characters." xml:space="preserve"><value>{0} cannot exceed {1} characters.</value></data>
+  <data name="Latitude must be between -90 and 90." xml:space="preserve"><value>Latitude must be between -90 and 90.</value></data>
+  <data name="Longitude must be between -180 and 180." xml:space="preserve"><value>Longitude must be between -180 and 180.</value></data>
+  <data name="The map could not be loaded. Check your connection and try again." xml:space="preserve"><value>The map could not be loaded. Check your connection and try again.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Signing in…" xml:space="preserve"><value>Signing in…</value></data>
+</root>

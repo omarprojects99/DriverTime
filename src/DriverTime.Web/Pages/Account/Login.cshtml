@@ -1,41 +1,47 @@
 @page "/Account/Login"
 @model DriverTime.Web.Pages.Account.LoginModel
+@using DriverTime.Web.Resources
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResources> T
 @{
     Layout = "/Pages/Shared/_LoginLayout.cshtml";
-    ViewData["Title"] = "Log in";
+    ViewData["Title"] = T["Log in"];
 }
 
 <main class="login-page">
     <section class="login-card" aria-labelledby="login-title">
-        <a class="brand login-brand" href="/" aria-label="Back to DriverTime home">
+        <a class="brand login-brand" href="/" aria-label="@T["DriverTime home"]">
             <img src="/images/drivertime-mark.svg" alt="" />
             <span>DriverTime</span>
         </a>
         <div class="login-intro">
-            <h1 id="login-title">Welcome back</h1>
-            <p>Sign in to keep every delivery moving.</p>
+            <h1 id="login-title">@T["Welcome back"]</h1>
+            <p>@T["Sign in to keep every delivery moving."]</p>
         </div>
 
+        <LanguageSwitcher />
         <form class="login-form" method="post">
             <div asp-validation-summary="ModelOnly" class="toast toast-error" role="alert"></div>
             <div class="login-field">
-                <label asp-for="Input.Email">Email address</label>
+                <label asp-for="Input.Email">@T["Email address"]</label>
                 <input asp-for="Input.Email" type="email" autocomplete="username"
-                       placeholder="you@restaurant.com" />
+                       placeholder="@T["you@restaurant.com"]" />
                 <span asp-validation-for="Input.Email" class="form-error"></span>
             </div>
             <div class="login-field">
-                <label asp-for="Input.Password">Password</label>
+                <label asp-for="Input.Password">@T["Password"]</label>
                 <div class="password-field">
                     <input asp-for="Input.Password" type="password" autocomplete="current-password"
-                           placeholder="Enter your password" />
+                           placeholder="@T["Enter your password"]" />
                     <button class="password-toggle" type="button" data-password-toggle
-                            aria-controls="Input_Password" aria-pressed="false">Show</button>
+                            data-show-label="@T["Show"]" data-hide-label="@T["Hide"]"
+                            aria-controls="Input_Password" aria-pressed="false">@T["Show"]</button>
                 </div>
                 <span asp-validation-for="Input.Password" class="form-error"></span>
             </div>
-            <button class="button button-primary login-submit" type="submit" data-login-submit>Log in</button>
+            <button class="button button-primary login-submit" type="submit" data-login-submit
+                    data-loading-text="@T["Signing in…"]">@T["Log in"]</button>
         </form>
-        <p class="login-footnote">Private delivery operations, all in one place.</p>
+        <p class="login-footnote">@T["Private delivery operations, all in one place."]</p>
     </section>
 </main>

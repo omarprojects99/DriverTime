@@ -40,8 +40,9 @@ public class DriverServiceTests
         var otherDriverOrder = NewOrder(OtherDriverId);
         repository.Orders.Add((RestaurantId, otherDriverOrder));
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
             CreateService(repository).StartDeliveryAsync(otherDriverOrder.Id));
+        Assert.Equal(ApplicationErrorCode.AssignedOrderNotFound, exception.Code);
 
         Assert.Equal(OrderStatus.Ready, otherDriverOrder.Status);
         Assert.Empty(repository.DeliveryStates);
@@ -55,9 +56,9 @@ public class DriverServiceTests
         var otherState = NewDeliveryState(OtherDriverId, otherDriverOrder);
         repository.DeliveryStates.Add(OtherDriverId, otherState);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<ApplicationRuleException>(() =>
             CreateService(repository).MarkDeliveredAsync());
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<ApplicationRuleException>(() =>
             CreateService(repository).CancelDeliveryAsync());
 
         Assert.Equal(DeliveryStatus.Active, otherState.Delivery.Status);
@@ -75,10 +76,10 @@ public class DriverServiceTests
         var service = CreateService(repository);
 
         await service.StartDeliveryAsync(firstOrder.Id);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<ApplicationRuleException>(
             () => service.StartDeliveryAsync(secondOrder.Id));
 
-        Assert.Contains("current delivery", exception.Message);
+        Assert.Equal(ApplicationErrorCode.DriverMustFinishCurrentDelivery, exception.Code);
         Assert.Single(repository.DeliveryStates);
         Assert.Equal(OrderStatus.Ready, secondOrder.Status);
     }
@@ -138,7 +139,7 @@ public class DriverServiceTests
         var otherOrder = NewOrder(OtherDriverId);
         repository.DeliveryStates.Add(OtherDriverId, NewDeliveryState(OtherDriverId, otherOrder));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<ApplicationRuleException>(() =>
             CreateService(repository).RecordLocationAsync(47.6, -122.3, Now));
 
         Assert.Empty(repository.LocationPoints);
@@ -154,7 +155,7 @@ public class DriverServiceTests
         var repository = CreateRepository();
         AddCurrentDelivery(repository);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+        await Assert.ThrowsAsync<ApplicationRangeException>(() =>
             CreateService(repository).RecordLocationAsync(latitude, longitude, Now));
 
         Assert.Empty(repository.LocationPoints);
@@ -166,7 +167,7 @@ public class DriverServiceTests
         var repository = CreateRepository();
         AddCurrentDelivery(repository);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+        await Assert.ThrowsAsync<ApplicationRangeException>(() =>
             CreateService(repository).RecordLocationAsync(double.NaN, 0, Now));
     }
 
@@ -179,7 +180,7 @@ public class DriverServiceTests
         AddCurrentDelivery(repository);
         var timestamp = Now.AddMilliseconds(offsetMilliseconds);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+        await Assert.ThrowsAsync<ApplicationRangeException>(() =>
             CreateService(repository).RecordLocationAsync(47.6, -122.3, timestamp));
 
         Assert.Empty(repository.LocationPoints);
@@ -192,7 +193,7 @@ public class DriverServiceTests
         AddCurrentDelivery(repository);
         var timestamp = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.FromHours(1));
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             CreateService(repository).RecordLocationAsync(47.6, -122.3, timestamp));
     }
 

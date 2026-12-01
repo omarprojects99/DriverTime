@@ -4,6 +4,13 @@ using DriverTime.Application;
 
 namespace DriverTime.Web;
 
+public sealed record LiveMapLabels(
+    string Restaurant,
+    string Returning,
+    string OnDelivery,
+    string Destination,
+    string TileLoadError);
+
 public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
 {
     private IJSObjectReference? _module;
@@ -17,6 +24,7 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
         double longitude,
         Func<bool, Task> connectionStateChanged,
         Func<string, Task> mapErrorChanged,
+        LiveMapLabels labels,
         CancellationToken cancellationToken = default)
     {
         _connectionStateChanged = connectionStateChanged;
@@ -29,7 +37,8 @@ public sealed class LiveMapInterop(IJSRuntime jsRuntime) : IAsyncDisposable
             mapElement,
             latitude,
             longitude,
-            _dotNetReference);
+            _dotNetReference,
+            labels);
     }
 
     public async Task UpdateDriverAsync(

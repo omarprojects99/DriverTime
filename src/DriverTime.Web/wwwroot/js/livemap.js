@@ -4,6 +4,7 @@ let reconnectObserver = null;
 let onlineHandler = null;
 let offlineHandler = null;
 let restaurantMarker = null;
+let mapLabels = null;
 let tileLayer = null;
 let resizeObserver = null;
 const driverMarkers = new Map();
@@ -50,7 +51,7 @@ function createPopupContent(driver) {
     const name = document.createElement("strong");
     name.textContent = driver.driverName;
     const status = document.createElement("div");
-    status.textContent = driver.status === 2 ? "Returning" : "On delivery";
+    status.textContent = driver.status === 2 ? mapLabels.returning : mapLabels.onDelivery;
     content.append(name, status);
     return content;
 }
@@ -95,9 +96,10 @@ function destinationIcon() {
     });
 }
 
-export function initializeMap(element, latitude, longitude, receiver) {
+export function initializeMap(element, latitude, longitude, receiver, labels) {
     disposeMap();
     dotNetReference = receiver;
+    mapLabels = labels;
     map = L.map(element, { zoomControl: true });
 
     // The public OpenStreetMap tile server is for light use; replace it before heavy production use.
@@ -106,12 +108,12 @@ export function initializeMap(element, latitude, longitude, receiver) {
         attribution: "© OpenStreetMap contributors"
     });
     tileLayer.on("tileerror", () => {
-        reportMapError("Map tiles could not be loaded. Check your internet connection and try again.");
+        reportMapError(mapLabels.tileLoadError);
     });
     tileLayer.addTo(map);
 
     restaurantMarker = L.marker([latitude, longitude], { icon: restaurantIcon() })
-        .bindPopup("Restaurant")
+        .bindPopup(mapLabels.restaurant)
         .addTo(map);
     map.setView([latitude, longitude], 14);
     invalidateMapSize();
@@ -164,7 +166,7 @@ export function updateDriver(driver) {
 
         destinationMarker.setLatLng([driver.orderLatitude, driver.orderLongitude]);
         const destinationPopup = document.createElement("span");
-        destinationPopup.textContent = `Destination: ${driver.orderAddress}`;
+        destinationPopup.textContent = `${mapLabels.destination}: ${driver.orderAddress}`;
         destinationMarker.bindPopup(destinationPopup);
         if (!map.hasLayer(destinationMarker)) {
             destinationMarker.addTo(map);
@@ -234,5 +236,6 @@ export function disposeMap() {
     driverMarkers.clear();
     destinationMarkers.clear();
     restaurantMarker = null;
+    mapLabels = null;
     dotNetReference = null;
 }

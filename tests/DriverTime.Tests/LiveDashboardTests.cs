@@ -86,7 +86,7 @@ public sealed class LiveDashboardTests
                 receivedB.Add(alert);
                 return Task.CompletedTask;
             });
-        var alert = new DeliveryEtaAlert(RestaurantA, Guid.NewGuid(), "Start preparing.");
+        var alert = new DeliveryEtaAlert(RestaurantA, Guid.NewGuid(), "Test Driver", 8);
 
         await broadcaster.PublishAlert(RestaurantA, alert);
 
@@ -143,7 +143,9 @@ public sealed class LiveDashboardTests
             repository,
             new FixedTimeProvider(Now));
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetLiveSnapshotAsync());
+        var exception = await Assert.ThrowsAsync<ApplicationAuthorizationException>(
+            () => service.GetLiveSnapshotAsync());
+        Assert.Equal(ApplicationErrorCode.ManagerRoleRequired, exception.Code);
         Assert.Null(repository.LastRequestedRestaurantId);
     }
 

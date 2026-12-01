@@ -220,25 +220,7 @@ public sealed class ManagerRepository(
             return;
         }
 
-        var errors = result.Errors
-            .Select(error => error.Code switch
-            {
-                "DuplicateEmail" or "DuplicateUserName" =>
-                    "An account with that email already exists.",
-                "PasswordTooShort" =>
-                    "The password is too short.",
-                "PasswordRequiresDigit" =>
-                    "The password must contain a digit.",
-                "PasswordRequiresLower" =>
-                    "The password must contain a lowercase letter.",
-                "PasswordRequiresUpper" =>
-                    "The password must contain an uppercase letter.",
-                "PasswordRequiresNonAlphanumeric" =>
-                    "The password must contain a non-alphanumeric character.",
-                _ => error.Description
-            })
-            .Distinct();
-
-        throw new InvalidOperationException(string.Join(" ", errors));
+        throw new InvalidOperationException(
+            string.Join(" ", result.Errors.Select(error => error.Description).Distinct()));
     }
 }

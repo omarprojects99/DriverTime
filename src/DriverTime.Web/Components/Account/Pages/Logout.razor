@@ -2,11 +2,11 @@
 @attribute [Authorize]
 @attribute [ExcludeFromInteractiveRouting]
 
-<PageTitle>Log out</PageTitle>
+<PageTitle>@T["Log out"]</PageTitle>
 
-<h1>Log out</h1>
+<h1>@T["Log out"]</h1>
 <form action="/Account/Logout/Submit" method="post">
     <AntiforgeryToken />
     <input type="hidden" name="returnUrl" value="/Account/Login" />
-    <button type="submit">Log out</button>
+    <button type="submit">@T["Log out"]</button>
 </form>

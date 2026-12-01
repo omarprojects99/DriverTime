@@ -8,20 +8,20 @@
                         <div class="status-illustration" aria-hidden="true">
                             <Icon Name="settings" Size="54" />
                         </div>
-                        <span class="eyebrow">SIGN IN REQUIRED</span>
-                        <h1>Sign in to continue</h1>
-                        <p>This page is available to authorized DriverTime users.</p>
-                        <a class="button button-primary" href="/Account/Login">Sign in</a>
+                        <span class="eyebrow">@T["SIGN IN REQUIRED"]</span>
+                        <h1>@T["Sign in to continue"]</h1>
+                        <p>@T["This page is available to authorized DriverTime users."]</p>
+                        <a class="button button-primary" href="/Account/Login">@T["Sign in"]</a>
                     </main>
                 }
                 else
                 {
-                    <PageTitle>Access denied</PageTitle>
+                    <PageTitle>@T["Access denied"]</PageTitle>
                     <main class="status-page">
-                        <span class="eyebrow">ACCESS RESTRICTED</span>
-                        <h1>Access denied</h1>
-                        <p>Your account does not have permission to view this page.</p>
-                        <a class="button button-primary" href="/">Back home</a>
+                        <span class="eyebrow">@T["ACCESS RESTRICTED"]</span>
+                        <h1>@T["Access denied"]</h1>
+                        <p>@T["Your account doesn't have permission to view this page."]</p>
+                        <a class="button button-primary" href="/">@T["Back home"]</a>
                     </main>
                 }
             </NotAuthorized>

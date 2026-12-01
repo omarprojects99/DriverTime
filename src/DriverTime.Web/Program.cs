@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
+using DriverTime.Web.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +29,7 @@ builder.Services
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
+builder.Services.AddScoped<IdentityErrorDescriber, GermanIdentityErrorDescriber>();
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
@@ -46,6 +50,19 @@ builder.Services.AddHostedService<LocationPointRetentionWorker>();
 builder.Services.AddHostedService<DeliveryEtaWorker>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
+builder.Services.AddLocalization();
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var supportedCultures = new[] { new CultureInfo("de"), new CultureInfo("en") };
+    options.DefaultRequestCulture = new RequestCulture("de");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+    options.RequestCultureProviders =
+    [
+        new CookieRequestCultureProvider(),
+        new AcceptLanguageHeaderRequestCultureProvider()
+    ];
+});
 builder.Services
     .AddAuthentication(options => options.DefaultScheme = IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
@@ -80,7 +97,12 @@ builder.Services.AddAntiforgery(options =>
 builder.Services
     .AddRazorComponents()
     .AddInteractiveServerComponents();
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages()
+    .AddDataAnnotationsLocalization(options =>
+    {
+        options.DataAnnotationLocalizerProvider =
+            (_, factory) => factory.Create(typeof(SharedResources));
+    });
 builder.Services
     .AddDataProtection()
     .PersistKeysToDbContext<AppDbContext>();
@@ -96,6 +118,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseMiddleware<RoleHomeRedirectMiddleware>();
@@ -104,6 +127,42 @@ app.UseAntiforgery();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .AllowAnonymous();
+
+app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext context) =>
+{
+    var normalizedCulture = culture.ToLowerInvariant() switch
+    {
+        "de" => "de",
+        "en" => "en",
+        _ => null
+    };
+
+    if (normalizedCulture is null)
+    {
+        return Results.BadRequest();
+    }
+
+    context.Response.Cookies.Append(
+        CookieRequestCultureProvider.DefaultCookieName,
+        CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(normalizedCulture)),
+        new CookieOptions
+        {
+            Path = "/",
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = !app.Environment.IsDevelopment(),
+            IsEssential = true,
+            MaxAge = TimeSpan.FromDays(365)
+        });
+
+    var localReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) &&
+        returnUrl.StartsWith("/", StringComparison.Ordinal) &&
+        !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
+        !returnUrl.Contains('\\', StringComparison.Ordinal)
+            ? returnUrl
+            : "/";
+    return Results.LocalRedirect(localReturnUrl);
+}).AllowAnonymous();
 
 app.MapRazorPages();
 

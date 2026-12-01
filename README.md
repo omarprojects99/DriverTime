@@ -35,6 +35,7 @@ Built with .NET 10, Blazor, Entity Framework Core, PostgreSQL and OpenStreetMap.
 - Role-based access (Manager, Driver) with ASP.NET Core Identity
 - Multi-restaurant data isolation enforced on the server
 - Light, dark and system themes; responsive from 360 px to desktop; installable as a PWA (web manifest)
+- Languages: German by default, with English available through the DE | EN language switcher
 - Accessible markup: labels, keyboard navigation in dialogs and the address list, visible focus, live regions for status changes
 
 ## Tech stack

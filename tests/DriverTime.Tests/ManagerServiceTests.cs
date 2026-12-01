@@ -31,7 +31,7 @@ public class ManagerServiceTests
         var order = NewOrder(OtherRestaurantId);
         repository.Orders.Add((OtherRestaurantId, order));
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
             CreateService(repository).UpdateOrderAsync(
                 order.Id,
                 new UpdateOrderRequest("New address", null, null, null)));
@@ -46,7 +46,7 @@ public class ManagerServiceTests
         var order = NewOrder(OtherRestaurantId);
         repository.Orders.Add((OtherRestaurantId, order));
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
             CreateService(repository).AssignOrderDriverAsync(order.Id, Guid.NewGuid()));
 
         Assert.Null(order.AssignedDriverId);
@@ -59,7 +59,7 @@ public class ManagerServiceTests
         var order = NewOrder(OtherRestaurantId);
         repository.Orders.Add((OtherRestaurantId, order));
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
             CreateService(repository).CancelOrderAsync(order.Id));
 
         Assert.Equal(OrderStatus.New, order.Status);
@@ -74,9 +74,10 @@ public class ManagerServiceTests
         repository.Orders.Add((ManagerRestaurantId, order));
         repository.Drivers.Add((OtherRestaurantId, otherDriver));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationRuleException>(() =>
             CreateService(repository).AssignOrderDriverAsync(order.Id, otherDriver.Id));
 
+        Assert.Equal(ApplicationErrorCode.SelectedDriverInactive, exception.Code);
         Assert.Null(order.AssignedDriverId);
     }
 
@@ -92,9 +93,10 @@ public class ManagerServiceTests
             Name = "Restaurant"
         });
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationRangeException>(() =>
             CreateService(repository).UpdateRestaurantSettingsAsync(
                 new UpdateRestaurantSettingsRequest("Restaurant", 0, 0, prepMinutes)));
+        Assert.Equal(ApplicationErrorCode.PreparationMinutesOutOfRange, exception.Code);
     }
 
     [Fact]

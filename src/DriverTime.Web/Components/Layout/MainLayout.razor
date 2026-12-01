@@ -7,18 +7,19 @@
 
 <div class="app-shell" data-ui-ready="@(themeInitialized ? "true" : "false")">
     <header class="mobile-topbar">
-        <a class="brand" href="/" aria-label="DriverTime home">
+        <a class="brand" href="/" aria-label="@T["DriverTime home"]">
             <img src="/images/drivertime-mark.svg" alt="" />
             <span>DriverTime</span>
         </a>
-        <select class="mobile-theme-select" aria-label="Appearance" value="@theme" @onchange="SetThemeAsync">
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
+        <select class="mobile-theme-select" aria-label="@T["Appearance"]" value="@theme" @onchange="SetThemeAsync">
+            <option value="system">@T["System"]</option>
+            <option value="light">@T["Light"]</option>
+            <option value="dark">@T["Dark"]</option>
         </select>
+        <LanguageSwitcher />
         <AuthorizeView Roles="@AppRoles.Manager">
             <Authorized>
-                <button class="icon-button mobile-menu-toggle" type="button" aria-label="Open menu"
+                <button class="icon-button mobile-menu-toggle" type="button" aria-label="@T["Open menu"]"
                         aria-expanded="@menuOpen" @onclick="ToggleMenu">
                     <Icon Name="menu" Size="22" />
                 </button>
@@ -28,11 +29,11 @@
 
     @if (menuOpen)
     {
-        <button class="sidebar-scrim" type="button" aria-label="Close menu" @onclick="CloseMenu"></button>
+        <button class="sidebar-scrim" type="button" aria-label="@T["Close menu"]" @onclick="CloseMenu"></button>
     }
 
-    <aside class="app-sidebar @(menuOpen ? "sidebar-open" : string.Empty)" aria-label="Application navigation">
-        <a class="brand sidebar-brand" href="/" aria-label="DriverTime home">
+    <aside class="app-sidebar @(menuOpen ? "sidebar-open" : string.Empty)" aria-label="@T["Application navigation"]">
+        <a class="brand sidebar-brand" href="/" aria-label="@T["DriverTime home"]">
             <img src="/images/drivertime-mark.svg" alt="" />
             <span>DriverTime</span>
         </a>
@@ -41,19 +42,19 @@
             <Authorized Context="managerAuth">
                 @if (!IsDriverPage || !managerAuth.User.IsInRole(AppRoles.Driver))
                 {
-                    <div class="nav-caption">WORKSPACE</div>
-                    <nav class="role-menu manager-nav" aria-label="Manager navigation">
+                    <div class="nav-caption">@T["WORKSPACE"]</div>
+                    <nav class="role-menu manager-nav" aria-label="@T["Manager navigation"]">
                         <NavLink href="/manager" Match="NavLinkMatch.All" @onclick="CloseMenu">
-                            <Icon Name="dashboard" /><span>Overview</span>
+                            <Icon Name="dashboard" /><span>@T["Overview"]</span>
                         </NavLink>
                         <NavLink href="/manager/drivers" @onclick="CloseMenu">
-                            <Icon Name="drivers" /><span>Drivers</span>
+                            <Icon Name="drivers" /><span>@T["Drivers"]</span>
                         </NavLink>
                         <NavLink href="/manager/orders" @onclick="CloseMenu">
-                            <Icon Name="orders" /><span>Orders</span>
+                            <Icon Name="orders" /><span>@T["Orders"]</span>
                         </NavLink>
                         <NavLink href="/manager/settings" @onclick="CloseMenu">
-                            <Icon Name="settings" /><span>Settings</span>
+                            <Icon Name="settings" /><span>@T["Settings"]</span>
                         </NavLink>
                     </nav>
                 }
@@ -63,10 +64,10 @@
             <Authorized>
                 @if (IsDriverPage)
                 {
-                    <div class="nav-caption">DRIVER</div>
-                    <nav class="role-menu driver-nav" aria-label="Driver navigation">
+                    <div class="nav-caption">@T["Driver section heading"]</div>
+                    <nav class="role-menu driver-nav" aria-label="@T["Driver navigation"]">
                         <NavLink href="/driver" Match="NavLinkMatch.All">
-                            <Icon Name="orders" /><span>My deliveries</span>
+                            <Icon Name="orders" /><span>@T["My deliveries"]</span>
                         </NavLink>
                     </nav>
                 }
@@ -80,27 +81,28 @@
                         <span class="user-avatar" aria-hidden="true">@UserInitial(auth.User.Identity?.Name)</span>
                         <span class="user-meta">
                             <strong>@auth.User.Identity?.Name</strong>
-                            <span>@(auth.User.IsInRole(AppRoles.Manager) ? "Manager" : "Driver")</span>
+                            <span>@(auth.User.IsInRole(AppRoles.Manager) ? T["Manager"] : T["Driver"])</span>
                         </span>
                     </div>
                     <label class="theme-control">
-                        <span>Appearance</span>
-                        <select aria-label="Appearance" value="@theme" @onchange="SetThemeAsync">
-                            <option value="system">System</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
+                        <span>@T["Appearance"]</span>
+                        <select aria-label="@T["Appearance"]" value="@theme" @onchange="SetThemeAsync">
+                            <option value="system">@T["System"]</option>
+                            <option value="light">@T["Light"]</option>
+                            <option value="dark">@T["Dark"]</option>
                         </select>
                     </label>
+                    <LanguageSwitcher />
                     <form @ref="logoutForm" action="/Account/Logout/Submit" method="post"
                           @onsubmit="LogoutAsync" @onsubmit:preventDefault="true">
                         <AntiforgeryToken />
                         <button class="sidebar-logout" type="submit">
-                            <Icon Name="close" Size="18" /><span>Log out</span>
+                            <Icon Name="close" Size="18" /><span>@T["Log out"]</span>
                         </button>
                     </form>
                 </Authorized>
                 <NotAuthorized>
-                    <a class="button button-primary sidebar-login" href="/Account/Login">Log in</a>
+                    <a class="button button-primary sidebar-login" href="/Account/Login">@T["Log in"]</a>
                 </NotAuthorized>
             </AuthorizeView>
         </div>

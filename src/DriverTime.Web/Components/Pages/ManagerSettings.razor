@@ -3,9 +3,9 @@
 @using System.ComponentModel.DataAnnotations
 @inject IManagerService ManagerService
 
-<PageTitle>Restaurant settings</PageTitle>
+<PageTitle>@T["Restaurant settings"]</PageTitle>
 
-<PageHeader Title="Restaurant settings" Subtitle="Configure your location and delivery preparation timing" />
+<PageHeader Title="@T["Restaurant settings"]" Subtitle="@T["Configure your location and delivery preparation timing"]" />
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
@@ -20,29 +20,29 @@
     <div class="settings-grid">
         <Card CssClass="message-card settings-card">
             <div class="settings-card-icon"><Icon Name="store" Size="21" /></div>
-            <h2>Restaurant information</h2>
-            <p class="muted-copy">This name is shown to your delivery team.</p>
+            <h2>@T["Restaurant information"]</h2>
+            <p class="muted-copy">@T["This name is shown to your delivery team."]</p>
         <DataAnnotationsValidator />
         <ValidationSummary />
 
-            <label for="restaurant-name">Restaurant name</label>
+            <label for="restaurant-name">@T["Restaurant name"]</label>
             <InputText id="restaurant-name" @bind-Value="form.Name" />
             <ValidationMessage For="() => form.Name" />
         </Card>
 
         <Card CssClass="message-card settings-card">
             <div class="settings-card-icon"><Icon Name="pin" Size="21" /></div>
-            <h2>Restaurant location</h2>
-            <p class="muted-copy">Used as the origin and return destination for route estimates.</p>
+            <h2>@T["Restaurant location"]</h2>
+            <p class="muted-copy">@T["Used as the origin and return destination for route estimates."]</p>
             <div class="form-grid">
                 <div>
-                    <label for="restaurant-latitude">Latitude</label>
-                    <InputNumber id="restaurant-latitude" @bind-Value="form.Latitude" />
+                    <label for="restaurant-latitude">@T["Latitude"]</label>
+                    <InvariantCoordinateInput id="restaurant-latitude" @bind-Value="form.Latitude" />
                     <ValidationMessage For="() => form.Latitude" />
                 </div>
                 <div>
-                    <label for="restaurant-longitude">Longitude</label>
-                    <InputNumber id="restaurant-longitude" @bind-Value="form.Longitude" />
+                    <label for="restaurant-longitude">@T["Longitude"]</label>
+                    <InvariantCoordinateInput id="restaurant-longitude" @bind-Value="form.Longitude" />
                     <ValidationMessage For="() => form.Longitude" />
                 </div>
             </div>
@@ -50,13 +50,13 @@
 
         <Card CssClass="message-card settings-card prep-card">
             <div class="settings-card-icon"><Icon Name="clock" Size="21" /></div>
-            <h2>Next-order preparation time</h2>
-            <p class="muted-copy">Alerts start this many minutes before the driver is back.</p>
+            <h2>@T["Next-order preparation time"]</h2>
+            <p class="muted-copy">@T["Alerts start this many minutes before the driver is back."]</p>
             <div class="prep-input-row">
-                <InputNumber id="prep-minutes-slider" type="range" min="1" max="60" aria-label="Preparation time slider"
+                <InputNumber id="prep-minutes-slider" type="range" min="1" max="60" aria-label="@T["Preparation time slider"]"
                              @bind-Value="form.NextOrderPrepMinutes" />
                 <div class="prep-number-field">
-                    <label for="prep-minutes">Minutes</label>
+                    <label for="prep-minutes">@T["Minutes"]</label>
                     <InputNumber id="prep-minutes" min="1" max="60" @bind-Value="form.NextOrderPrepMinutes" />
                 </div>
             </div>
@@ -65,8 +65,8 @@
     </div>
 
     <div class="sticky-save-bar">
-        <span>Changes apply to new delivery estimates.</span>
-        <button class="button button-primary" type="submit"><Icon Name="check" /> Save settings</button>
+        <span>@T["Changes apply to new delivery estimates."]</span>
+        <button class="button button-primary" type="submit"><Icon Name="check" /> @T["Save settings"]</button>
     </div>
 </EditForm>
 
@@ -92,14 +92,14 @@
         {
             await ManagerService.UpdateRestaurantSettingsAsync(new UpdateRestaurantSettingsRequest(
                 form.Name,
-                form.Latitude,
-                form.Longitude,
+                form.Latitude!.Value,
+                form.Longitude!.Value,
                 form.NextOrderPrepMinutes));
-            message = "Restaurant settings saved.";
+            message = T["Restaurant settings saved."];
         }
         catch (ArgumentException exception)
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -108,11 +108,11 @@
         [Required, StringLength(200)]
         public string Name { get; set; } = string.Empty;
 
-        [Range(-90, 90)]
-        public double Latitude { get; set; }
+        [Required, Range(-90, 90)]
+        public double? Latitude { get; set; }
 
-        [Range(-180, 180)]
-        public double Longitude { get; set; }
+        [Required, Range(-180, 180)]
+        public double? Longitude { get; set; }
 
         [Range(1, 60)]
         public int NextOrderPrepMinutes { get; set; } = 8;

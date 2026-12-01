@@ -74,9 +74,8 @@ public sealed class DeliveryEtaProcessor(
         }
 
         var minutes = Math.Max(0, (int)Math.Ceiling((estimatedReturnAtUtc - sentAtUtc).TotalMinutes));
-        var message = $"Driver {delivery.DriverName} is back in about {minutes} min. Start preparing the next order.";
         await broadcaster.PublishAlert(
             delivery.RestaurantId,
-            new DeliveryEtaAlert(delivery.RestaurantId, delivery.DeliveryId, message));
+            new DeliveryEtaAlert(delivery.RestaurantId, delivery.DeliveryId, delivery.DriverName, minutes));
     }
 }

@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+
+<nav class="language-switcher" aria-label="Sprache / Language">
+    <a href="@CultureUrl("de")" lang="de" aria-current="@(IsCurrentCulture("de") ? "true" : null)">DE</a>
+    <span aria-hidden="true">|</span>
+    <a href="@CultureUrl("en")" lang="en" aria-current="@(IsCurrentCulture("en") ? "true" : null)">EN</a>
+</nav>
+
+@code {
+    private bool IsCurrentCulture(string culture) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == culture;
+
+    private string CultureUrl(string culture)
+    {
+        var uri = new Uri(Navigation.Uri);
+        var returnUrl = Uri.EscapeDataString($"{uri.AbsolutePath}{uri.Query}");
+        return $"/culture/{culture}?returnUrl={returnUrl}";
+    }
+}

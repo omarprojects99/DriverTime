@@ -36,9 +36,8 @@ public sealed class DeliveryEtaProcessorTests
         await processor.ProcessAsync();
         var alert = Assert.Single(broadcaster.Alerts);
         Assert.Equal(RestaurantA, alert.RestaurantId);
-        Assert.Equal(
-            "Driver Alex is back in about 8 min. Start preparing the next order.",
-            alert.Message);
+        Assert.Equal("Alex", alert.DriverName);
+        Assert.Equal(8, alert.MinutesUntilReturn);
 
         await processor.ProcessAsync();
         var restartedProcessor = CreateProcessor(repository, etaService, broadcaster, timeProvider);

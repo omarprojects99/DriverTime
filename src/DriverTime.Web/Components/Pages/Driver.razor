@@ -7,10 +7,10 @@
 @inject IDriverService DriverService
 @inject DriverLocationInterop LocationInterop
 
-<PageTitle>Driver</PageTitle>
+<PageTitle>@T["Driver"]</PageTitle>
 
 <div class="driver-page">
-    <PageHeader Title="My deliveries" Subtitle="Your route, status and assigned orders" />
+    <PageHeader Title="@T["My deliveries"]" Subtitle="@T["Your route, status and assigned orders"]" />
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
@@ -27,7 +27,7 @@
     {
         <p class="location-banner" role="status" aria-live="polite">
             <span class="live-indicator"></span>
-            <span><strong>Location sharing is ON</strong><small>Your position is shared during this delivery.</small></span>
+            <span><strong>@T["Location sharing is ON"]</strong><small>@T["Your position is shared during this delivery."]</small></span>
         </p>
     }
     @if (!string.IsNullOrWhiteSpace(locationMessage))
@@ -38,35 +38,35 @@
     <section class="driver-delivery-card">
         <div class="driver-status-header">
             <div>
-                <span class="eyebrow">CURRENT DELIVERY</span>
-                <h2>@(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning to restaurant")</h2>
+                <span class="eyebrow">@T["CURRENT DELIVERY"]</span>
+                <h2>@(currentDelivery.Status == DeliveryStatus.Active ? T["On delivery"] : T["Returning to restaurant"])</h2>
             </div>
             <StatusBadge Tone="@(currentDelivery.Status == DeliveryStatus.Active ? "live" : "info")" ShowDot="true">
-                @(currentDelivery.Status == DeliveryStatus.Active ? "On delivery" : "Returning")
+                @(currentDelivery.Status == DeliveryStatus.Active ? T["On delivery"] : T["Returning"])
             </StatusBadge>
         </div>
         <div class="driver-address-block">
             <span class="address-pin"><Icon Name="pin" Size="20" /></span>
             <div>
-                <span class="eyebrow">DELIVERY ADDRESS</span>
+                <span class="eyebrow">@T["Delivery address label"]</span>
                 <strong>@currentDelivery.Address</strong>
                 <a class="maps-link" href="@MapsUrl(currentDelivery.Address)" target="_blank" rel="noopener noreferrer">
-                    Open in Maps <span aria-hidden="true">↗</span>
+                    @T["Open in Maps"] <span aria-hidden="true">↗</span>
                 </a>
             </div>
         </div>
         @if (!string.IsNullOrWhiteSpace(currentDelivery.Notes))
         {
-            <div class="driver-notes"><strong>Order notes</strong><p>@currentDelivery.Notes</p></div>
+            <div class="driver-notes"><strong>@T["Order notes"]</strong><p>@currentDelivery.Notes</p></div>
         }
         @if (currentDelivery.Status == DeliveryStatus.Active)
         {
             <div class="driver-action-bar">
                 <Button Variant="primary" CssClass="driver-action" OnClick="MarkDeliveredAsync">
-                Delivered
+                    @T["Delivered"]
                 </Button>
                 <button class="button button-ghost driver-cancel-action" type="button" @onclick="CancelDeliveryAsync">
-                Cancel delivery
+                    @T["Cancel delivery"]
                 </button>
             </div>
         }
@@ -74,7 +74,7 @@
         {
             <div class="driver-action-bar">
                 <Button Variant="primary" CssClass="driver-action" OnClick="MarkReturnedAsync">
-                    Back at restaurant
+                    @T["Back at restaurant"]
                 </Button>
             </div>
         }
@@ -84,8 +84,8 @@
 <section class="driver-delivery-card assigned-orders-card">
     <div class="section-heading">
         <div>
-            <h2>Assigned orders</h2>
-            <p>Ready when you are</p>
+            <h2>@T["Assigned orders"]</h2>
+            <p>@T["Ready when you are"]</p>
         </div>
         @if (dashboard is not null)
         {
@@ -94,12 +94,12 @@
     </div>
     @if (dashboard is null)
     {
-        <Skeleton Label="Loading assigned orders" />
+        <Skeleton Label="@T["Loading assigned orders"]" />
     }
     else if (dashboard.AssignedOrders.Count == 0)
     {
-        <EmptyState IconName="orders" Title="You're all caught up"
-                    Description="No assigned orders are waiting." />
+        <EmptyState IconName="orders" Title="@T["You're all caught up"]"
+                    Description="@T["No assigned orders are waiting."]" />
     }
     else
     {
@@ -109,20 +109,20 @@
                 <h3>@order.Address</h3>
                 @if (!string.IsNullOrWhiteSpace(order.Notes))
                 {
-                    <div class="driver-notes"><strong>Order notes</strong><p>@order.Notes</p></div>
+                    <div class="driver-notes"><strong>@T["Order notes"]</strong><p>@order.Notes</p></div>
                 }
-                <StatusBadge Tone="neutral">@order.Status</StatusBadge>
+                <StatusBadge Tone="neutral">@OrderStatusText(order.Status)</StatusBadge>
                 <a class="maps-link" href="@MapsUrl(order.Address)" target="_blank" rel="noopener noreferrer">
-                    Open in Maps <span aria-hidden="true">↗</span>
+                    @T["Open in Maps"] <span aria-hidden="true">↗</span>
                 </a>
                 <Button Variant="primary" CssClass="driver-action"
                         Disabled="@(dashboard.CurrentDelivery is not null)"
                         OnClick="() => StartDeliveryAsync(order.Id)">
-                    Start delivery
+                    @T["Start delivery"]
                 </Button>
                 @if (dashboard.CurrentDelivery is not null)
                 {
-                    <p>Finish the current delivery before starting another.</p>
+                    <p>@T["Finish the current delivery before starting another."]</p>
                 }
             </article>
         }
@@ -145,7 +145,7 @@
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -166,11 +166,11 @@
             await DriverService.StartDeliveryAsync(orderId);
             await RefreshDashboardAsync();
             await StartLocationSharingAsync();
-            message = "Delivery started.";
+            message = T["Delivery started."];
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -181,11 +181,11 @@
         {
             await DriverService.MarkDeliveredAsync();
             await RefreshDashboardAsync();
-            message = "Order marked delivered. Location sharing continues while you return.";
+            message = T["Order marked delivered. Location sharing continues while you return."];
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -199,11 +199,11 @@
             locationSharing = false;
             locationMessage = null;
             await RefreshDashboardAsync();
-            message = "You are back at the restaurant. Location sharing is off.";
+            message = T["You are back at the restaurant. Location sharing is off."];
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -217,11 +217,11 @@
             locationSharing = false;
             locationMessage = null;
             await RefreshDashboardAsync();
-            message = "Delivery cancelled. Location sharing is off.";
+            message = T["Delivery cancelled. Location sharing is off."];
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = ApplicationErrorLocalizer.Localize(exception, T);
         }
     }
 
@@ -230,6 +230,17 @@
 
     private static string MapsUrl(string address) =>
         $"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(address)}";
+
+    private string OrderStatusText(OrderStatus status) => status switch
+    {
+        OrderStatus.New => T["New"],
+        OrderStatus.Preparing => T["Preparing"],
+        OrderStatus.Ready => T["Ready"],
+        OrderStatus.OnDelivery => T["On delivery"],
+        OrderStatus.Delivered => T["Delivered"],
+        OrderStatus.Cancelled => T["Cancelled"],
+        _ => T["Unknown"]
+    };
 
     private async Task StartLocationSharingAsync()
     {
@@ -240,13 +251,13 @@
                 HandleLocationErrorAsync);
             if (locationSharing)
             {
-                locationMessage = "Waiting for a GPS location.";
+                locationMessage = T["Waiting for a GPS location."];
             }
         }
         catch (JSException)
         {
             locationSharing = false;
-            locationMessage = "Location sharing could not start. You can continue using the delivery buttons.";
+            locationMessage = T["Location sharing could not start. You can continue using the delivery buttons."];
         }
     }
 
@@ -258,11 +269,11 @@
                 location.Latitude,
                 location.Longitude,
                 location.TimestampUtc);
-            locationMessage = "GPS location sent.";
+            locationMessage = T["GPS location sent."];
         }
         catch (Exception exception) when (IsExpectedOperationError(exception))
         {
-            locationMessage = $"GPS update was not saved: {exception.Message}";
+            locationMessage = T["GPS update was not saved: {0}", ApplicationErrorLocalizer.Localize(exception, T)];
         }
 
         await InvokeAsync(StateHasChanged);
@@ -274,16 +285,16 @@
         locationMessage = code switch
         {
             "permissionDenied" =>
-                "Location permission was denied. Delivery buttons still work without GPS.",
+                T["Location permission was denied. Delivery buttons still work without GPS."],
             "positionUnavailable" =>
-                "Your position is unavailable right now. Delivery buttons still work without GPS.",
+                T["Your position is unavailable right now. Delivery buttons still work without GPS."],
             "timeout" =>
-                "GPS is taking too long to respond. Delivery buttons still work without GPS.",
+                T["GPS is taking too long to respond. Delivery buttons still work without GPS."],
             "unsupported" =>
-                "This browser does not support location sharing. Delivery buttons still work without GPS.",
+                T["This browser does not support location sharing. Delivery buttons still work without GPS."],
             "circuitDisconnected" =>
-                "The server connection was lost, so location sharing stopped. Reconnect before continuing.",
-            _ => "Location sharing is unavailable. Delivery buttons still work without GPS."
+                T["The server connection was lost, so location sharing stopped. Reconnect before continuing."],
+            _ => T["Location sharing is unavailable. Delivery buttons still work without GPS."]
         };
         await InvokeAsync(StateHasChanged);
     }

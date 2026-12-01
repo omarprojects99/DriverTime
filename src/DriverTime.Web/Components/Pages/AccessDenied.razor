@@ -1,7 +1,7 @@
 @page "/Account/AccessDenied"
 @attribute [Authorize]
 
-<PageTitle>Access denied</PageTitle>
+<PageTitle>@T["Access denied"]</PageTitle>
 
 <main class="status-page">
     <div class="status-illustration" aria-hidden="true">
@@ -12,8 +12,8 @@
             <path d="M112 33l14 14m0-14-14 14" stroke="var(--color-danger)" stroke-width="3" stroke-linecap="round" />
         </svg>
     </div>
-    <span class="eyebrow">ACCESS RESTRICTED</span>
-    <h1>Access denied</h1>
-    <p>Your account doesn't have permission to view this page.</p>
-    <a class="button button-primary" href="/"><Icon Name="home" /> Back home</a>
+    <span class="eyebrow">@T["ACCESS RESTRICTED"]</span>
+    <h1>@T["Access denied"]</h1>
+    <p>@T["Your account doesn't have permission to view this page."]</p>
+    <a class="button button-primary" href="/"><Icon Name="home" /> @T["Back home"]</a>
 </main>

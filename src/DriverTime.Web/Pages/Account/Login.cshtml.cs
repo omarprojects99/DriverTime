@@ -5,13 +5,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Localization;
+using DriverTime.Web.Resources;
 
 namespace DriverTime.Web.Pages.Account;
 
 [AllowAnonymous]
 public sealed class LoginModel(
     SignInManager<ApplicationUser> signInManager,
-    UserManager<ApplicationUser> userManager) : PageModel
+    UserManager<ApplicationUser> userManager,
+    IStringLocalizer<SharedResources> text) : PageModel
 {
     [BindProperty]
     public LoginInput Input { get; set; } = new();
@@ -31,7 +34,7 @@ public sealed class LoginModel(
 
         if (!result.Succeeded)
         {
-            ModelState.AddModelError(string.Empty, "Unable to log in with those credentials.");
+            ModelState.AddModelError(string.Empty, text["Unable to log in with those credentials."]);
             return Page();
         }
 
@@ -50,7 +53,7 @@ public sealed class LoginModel(
         }
 
         await signInManager.SignOutAsync();
-        ModelState.AddModelError(string.Empty, "This account does not have an assigned application role.");
+        ModelState.AddModelError(string.Empty, text["This account does not have an assigned application role."]);
         return Page();
     }
 

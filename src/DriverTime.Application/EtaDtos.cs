@@ -29,4 +29,5 @@ public sealed record DeliveryEtaResult(
 public sealed record DeliveryEtaAlert(
     Guid RestaurantId,
     Guid DeliveryId,
-    string Message);
+    string DriverName,
+    int MinutesUntilReturn);
